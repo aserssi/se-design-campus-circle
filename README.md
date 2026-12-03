@@ -80,6 +80,8 @@
 
 如需调整需求，请提交[需求变更 Issue](https://github.com/aserssi/se-design-campus-circle/issues/new?template=requirement-change.md)，确认后走 PR。
 
+[分析模型](models/README.md)收录类图、状态图、顺序图及 PlantUML 源文件。
+
 ## 第 3 课前需求交付
 
 | 模块 | 调研与需求文档 | 故事 Issue |

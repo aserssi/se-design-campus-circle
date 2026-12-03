@@ -1,0 +1,257 @@
+@startuml sequence-a
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam maxMessageSize 360
+title A 结伴招募、申请与审批｜UC-A01 至 UC-A05
+actor 发起者 as Owner
+actor 申请人 as Student
+actor 其他学生 as Other
+participant "校圈结伴" as System
+
+group UC-A01 发布结伴招募
+  Owner -> System : 输入分类、主题、校区、人数和截止时间
+  alt 信息完整且目标人数不少于 2
+    System --> Owner : 发布成功，发起者占一席，状态为招募中
+  else 信息缺失或人数不足
+    System --> Owner : 提示修正，不创建招募
+  end
+end
+group UC-A02 筛选结伴招募
+  Student -> System : 选择校区、分类、仅看招募中
+  System --> Student : 仅有效匹配项；无匹配显示空态
+end
+group UC-A03 提交结伴申请
+  Student -> System : 提交附言和可选联系方式授权
+  alt 招募有效且首次申请
+    System --> Student : 已申请，待处理
+    System --> Owner : 管理列表可见申请及附言，暂不展示联系方式
+  else 重复提交
+    System --> Student : 已提交过申请，不新增记录或通知
+  else 招募已经满员或结束
+    System --> Student : 不接受新申请
+  end
+  Other -> System : 查看公开详情或直接请求私有申请
+  System --> Other : 公开详情不含私密字段；越权私有请求返回 403
+end
+group UC-A04 审批最后一席
+  Owner -> System : 同时确认两名待审批学生加入
+  alt 招募有效且只剩一席
+    System --> Owner : 恰好一人入队，已成队，其他待审批申请失效
+    System --> Student : 若本人获准，按对方独立授权显示联系方式
+  else 已到期或名额已被占用
+    System --> Owner : 拒绝晚到审批，人数不变
+  end
+  Other -> System : 查看审批列表或提交审批
+  System --> Other : 403，不返回私密字段，人数和申请状态不变
+end
+group UC-A05 主动关闭招募
+  Owner -> System : 填写关闭原因并确认
+  System --> Owner : 已结束，显示原因和时间，关闭待审批申请
+  Other -> System : 请求关闭他人招募
+  System --> Other : 403，状态与申请队列不变
+end
+@enduml
+
+@startuml sequence-b
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam maxMessageSize 360
+title B 校园互助与失物认领｜UC-B01 至 UC-B05
+actor 求助发起者 as Owner
+actor 回应者 as Helper
+actor 招领发布者 as Poster
+actor 其他学生 as Other
+participant "校圈互助" as System
+
+group UC-B01 发布校园求助
+  Owner -> System : 提交标题、问题背景、所需帮助和可选信息
+  alt 已填写所需帮助
+    System --> Owner : 发布成功，待回应，回复数为 0
+  else 缺少所需帮助
+    System --> Owner : 提示补充，帖子未创建
+  end
+end
+group UC-B02 回复与 UC-B03 查看进展
+  opt 收到第一条非空回复
+    Helper -> System : 在原帖提交回复
+    System --> Helper : 已发布回复
+  end
+  Owner -> System : 打开自己的求助记录
+  alt 零回复且未解决
+    System --> Owner : 待回应
+  else 有回复且未解决
+    System --> Owner : 已有回应、回复数和最新回复时间
+  else 已确认解决
+    System --> Owner : 已解决，即使回复数为 0
+  end
+end
+group UC-B04 确认求助结果
+  Owner -> System : 在线上或线下解决后，填写解决说明并确认
+  System --> Owner : 记录确认时间，详情和记录显示已解决
+  Other -> System : 尝试确认他人的求助已解决
+  System --> Other : 拒绝，不改变状态或写入解决记录
+end
+group UC-B05 发布招领并确认领取
+  Poster -> System : 发布公开线索与领取途径
+  System --> Poster : 待认领，不公开核对细节
+  Other -> System : 尝试替他人确认领取
+  System --> Other : 拒绝，保留待认领状态和原时间
+  Poster -> System : 确认实物已交还
+  System --> Poster : 写入确认时间
+  Other -> System : 再次查看列表或详情
+  System --> Other : 已领取，仍无核对细节
+end
+@enduml
+
+@startuml sequence-c
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam maxMessageSize 360
+title C 经验发布、检索、核验与纠错｜UC-C01 至 UC-C05
+actor 经验作者 as Author
+actor 查阅者 as Reader
+actor 授权版主 as Moderator
+participant "校圈经验库" as System
+
+group UC-C01 发布校园经验
+  Author -> System : 提交标题、正文、标签和适用学期
+  System --> Author : 保存并发布经验卡片，随后可筛选
+end
+group UC-C02 检索校园经验
+  Reader -> System : 关键词和多维条件检索
+  alt 匹配经验
+    System --> Reader : 返回匹配列表、首屏前 10 条与关键词高亮
+  else 没有匹配
+    System --> Reader : 返回合法空结果与首屏空态
+  end
+  note over Reader,System
+    NFR-D03 候选验收使用至少 5,000 条模拟经验。
+    预热 1 分钟后按 100 QPS 稳态运行 3 分钟，共 18,000 次。
+    至少 95% 在 1.5 秒内返回有效结果，失败率低于 0.1%。
+    另测 30 次首屏，P95 不超过 2.0 秒。
+  end note
+end
+group UC-C03 查阅与核验时效
+  opt 作者自查
+    Author -> System : 确认现行有效
+    System --> Author : 保存 90 天有效的作者自查
+  end
+  opt 授权版主核验
+    Moderator -> System : 提交公告链接或文件编号
+    System --> Moderator : 保存 180 天有效的官方核验
+  end
+  Reader -> System : 查看经验详情
+  System --> Reader : 按状态图规则展示失效提示、核验徽章或过期预警
+end
+group UC-C04 标记有效
+  Reader -> System : 标记亲测有效
+  alt 首次标记
+    System --> Reader : 计数增加；达到 10 显示社区精选
+  else 重复标记
+    System --> Reader : 提示已标记，计数不变
+  end
+  note over Reader,System : 有用度按计数降序，同票按发布时间降序
+end
+group UC-C05 反馈并核实失效
+  Reader -> System : 提交原因与 50 字以内的说明
+  System --> Reader : 1 秒内确认记录，显示待核实
+  System --> Author : 发送站内通知
+  Moderator -> System : 核实公开依据
+  alt 依据充分
+    System --> Reader : 更新为已确认失效，详情提示失效
+  else 依据不足
+    System --> Reader : 更新为未能核实，原时效不变
+  end
+end
+@enduml
+
+@startuml sequence-d
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam maxMessageSize 360
+title D 举报受理、结案和权限｜UC-D01、UC-D02
+actor 举报人 as Reporter
+actor 其他用户 as Other
+actor "授权管理员" as Moderator
+actor 被处置作者 as Author
+participant "校圈治理" as System
+
+group UC-D01 提交与查看举报
+  Reporter -> System : 选择原因并提交
+  alt 自己已有对同一内容的未结案举报
+    System --> Reporter : 返回原受理编号
+  else 首次提交或来自不同学生
+    System --> Reporter : 单独受理，返回独立编号
+  end
+end
+group UC-D02 管理员结案
+  Moderator -> System : 查看待处理举报并审查证据
+  alt 缺少可公开理由
+    System --> Moderator : 拒绝结案，不改举报和内容状态
+  else 目标仍可见
+    Moderator -> System : 提交隐藏或保留决定与理由
+    System --> Moderator : 保存处置记录并单独结案
+    opt 隐藏内容
+      System --> Author : 仅告知目标、处置结果和可公开理由
+    end
+  else 目标已隐藏且是同因
+    Moderator -> System : 关联原内容处置，分别结案
+    System --> Moderator : 记录本次结案人和时间，保持原隐藏状态
+  else 目标已隐藏且是异因
+    Moderator -> System : 独立复核是否成立及可公开理由
+    System --> Moderator : 保存独立结论，保持原隐藏状态
+  end
+end
+group NFR-D04 权限与字段验证
+  Reporter -> System : 查询自己的受理编号
+  System --> Reporter : 仅自己的可见记录及公开结论
+  Other -> System : 越权查看举报详情或操作结案
+  System --> Other : 拒绝，不返回私密字段、不改变状态
+  note right of System
+    未登录、被举报人、无关同学不能访问私密举报。
+    举报人没有结案权限，作者通知不含举报人或材料。
+  end note
+end
+@enduml
+
+@startuml sequence-notification
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam maxMessageSize 360
+title A 结伴申请通知故障与恢复｜NFR-D05
+actor 申请人甲 as First
+actor 申请人乙 as Second
+actor 发起者 as Owner
+participant "校圈站内服务" as Campus
+participant "外部推送服务" as Push
+
+group 外部推送中断约 60 秒，站内服务正常
+  First -> Campus : 提交一次结伴申请
+  Campus --> First : 提交成功
+  Campus -> Push : 尝试交付通知编号 1
+  Push --> Campus : 服务不可用，保留待补送通知
+  Owner -> Campus : 查看站内列表及通知
+  Campus --> Owner : 自提交成功起 3 秒内两个入口各一条
+end
+group 恢复与补送
+  Campus -> Push : 发送独立探测消息
+  Push --> Campus : 首次成功接收，记为恢复时刻
+  Campus -> Push : 补送通知编号 1
+  Push --> Campus : 恢复后 30 秒内接收一次
+  Second -> Campus : 在恢复后提交新申请
+  Campus --> Second : 提交成功
+  Campus -> Push : 交付通知编号 2
+  Push --> Campus : 观察窗 30 秒内接收一次
+  Owner -> Campus : 再查两个站内入口
+  Campus --> Owner : 乙的记录 3 秒内新增，甲保持各一条
+end
+note over Campus,Push
+  以推送服务接收日志计数，编号 1 不重复接收。
+  该验收不测手机送达时间或用户已读。
+end note
+@enduml
