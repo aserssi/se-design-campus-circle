@@ -1,0 +1,142 @@
+@startuml state-a
+!pragma layout smetana
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+title A 结伴招募与申请状态图｜UC-A01、UC-A03 至 UC-A05
+state "结伴招募" as Recruitment {
+  state "招募中" as Open
+  state "已成队" as Full
+  state "已结束" as Ended
+  [*] --> Open : 发布成功 / 发起者占一席
+  Open --> Open : 审批通过 [非最后一席]
+  Open --> Full : 批准最后一席 / 锁定招募
+  Open --> Ended : 到期 / 关闭申请
+  Open --> Ended : 主动关闭 / 关闭申请
+  Full --> Ended : 发起者主动关闭
+}
+state "结伴申请" as Application {
+  state "待审批" as Pending
+  state "已同意入队" as Accepted
+  state "已失效（名额已满）" as SoldOut
+  state "已关闭（招募已到期）" as Expired
+  state "已关闭（招募已结束）" as Closed
+  [*] --> Pending : 提交成功
+  Pending --> Accepted : 发起者批准
+  Pending --> SoldOut : 其他申请占最后一席
+  Pending --> Expired : 招募到期
+  Pending --> Closed : 发起者主动关闭
+}
+note bottom of Recruitment
+  审批须校验招募有效且有空位，通过后占一席。
+  越权审批或结帖返回 403，状态、人数和申请队列不变。
+  并发争夺最后一席只批准一人；发布校验失败不创建招募。
+  已成队且活动未取消时，结束招募后保留既有站内联系。
+end note
+note bottom of Application
+  重复提交不新增申请；已结束、已满或到期时不接受新申请。
+  被关闭或失效的申请无法再获批准。
+end note
+@enduml
+
+@startuml state-b
+!pragma layout smetana
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+title B 求助、招领状态图｜UC-B01 至 UC-B05
+state "求助帖" as Help {
+  state "待回应" as Waiting
+  state "已有回应" as Replied
+  state "已解决" as Resolved
+  [*] --> Waiting : 发布成功 / 回复数为 0
+  Waiting --> Replied : 收到首条非空回复
+  Waiting --> Resolved : 发起者确认解决 / 保存说明和时间
+  Replied --> Resolved : 发起者确认解决 / 保存说明和时间
+}
+state "招领帖" as Lost {
+  state "待认领" as Unclaimed
+  state "已领取" as Claimed
+  [*] --> Unclaimed : 发布成功
+  Unclaimed --> Claimed : 发布者确认物品已交还 / 保存确认时间
+}
+note bottom of Help
+  缺少所需帮助不生成帖子。非发起者不能确认已解决。
+  查看进展时已解决优先；已有回应显示回复数与最新时间。
+end note
+note bottom of Lost
+  非发布者无法修改状态或写入确认时间。
+  两种状态都不公开认领核对细节。
+end note
+@enduml
+
+@startuml state-c
+!pragma layout smetana
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+title C 经验时效与失效反馈状态图｜UC-C03、UC-C05
+state "经验时效展示" as Experience {
+  state "按规则确定显示" as Evaluate <<choice>>
+  state "常态展示" as Normal
+  state "过期预警" as Stale
+  state "作者自查有效" as SelfValid
+  state "官方已核验" as Official
+  state "确认失效提示" as Invalid
+  [*] --> Evaluate
+  Evaluate --> Invalid : [确认失效优先]
+  Evaluate --> Official : [有效官方核验]
+  Evaluate --> SelfValid : [有效作者自查]
+  Evaluate --> Stale : [超过 180 天且需预警]
+  Evaluate --> Normal : [以上均不满足]
+}
+state "失效反馈" as Feedback {
+  state "待核实" as Pending
+  state "已确认失效" as Confirmed
+  state "未能核实" as Unverified
+  [*] --> Pending : 学生提交
+  Pending --> Confirmed : 版主核实 [依据充分] / 保存结论、公开依据
+  Pending --> Unverified : 版主核实 [依据不足] / 保存结论、公开依据
+}
+note bottom of Experience
+  查看详情时重新计算，按以下顺序取第一个符合的状态：
+  确认失效且无更新的有效官方核验 → 官方核验有效
+  → 作者自查有效 → 指定分类发布超过 180 天预警。
+end note
+note bottom of Feedback
+  待核实、未能核实均不改变经验时效。
+  已确认失效触发失效提示；原确认记录可追溯。
+end note
+@enduml
+
+@startuml state-d
+!pragma layout smetana
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+title D 举报、内容可见性状态图｜UC-D01、UC-D02
+state "举报记录" as Report {
+  state "待处理" as Pending
+  state "已结案" as Closed
+  [*] --> Pending : 报送成功 / 返回独立受理编号
+  Pending --> Pending : 重复举报或缺少结案理由
+  Pending --> Closed : 授权管理员处置 [已写可公开理由] / 保存该条结论
+}
+state "被举报内容" as Target {
+  state "可见" as Visible
+  state "隐藏" as Hidden
+  [*] --> Visible
+  Visible --> Hidden : 授权管理员首次决定隐藏
+  Visible --> Visible : 结案并保留内容
+  Hidden --> Hidden : 同因关联原处置或异因独立复核 / 不重复隐藏
+}
+note bottom of Report
+  同一举报人重复提交时返回原编号，不同举报人的记录不合并。
+  缺少可公开理由时拒绝结案。
+  越权读取或结案被拒绝且不改变状态。
+end note
+note bottom of Target
+  同因复用内容处置，结案按各自编号记录。
+  异因有独立复核结果，内容维持原隐藏状态。
+end note
+@enduml

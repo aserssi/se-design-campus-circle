@@ -1,0 +1,199 @@
+@startuml class-a
+!pragma layout smetana
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam classAttributeIconSize 0
+title A 结伴招募类图｜UC-A01 至 UC-A05
+hide empty members
+class "学生" as Student {
+  昵称
+}
+class "结伴招募" as Recruitment {
+  分类、主题、描述、校区
+  目标人数、当前人数、截止时间
+  状态、关闭原因、关闭时间
+  发布()
+  按条件筛选()
+  审批并占用席位()
+  结束招募()
+}
+class "结伴申请" as Application {
+  附言、状态
+  提交申请()
+  记为已同意()
+  关闭或失效()
+}
+class "联系方式授权" as ContactConsent {
+  本人是否同意分享
+  已填写的联系方式
+  按获准入队及本人授权判断可见性()
+}
+class "站内申请通知" as ApplicationNotice {
+  通知编号
+  标识外部投递结果()
+}
+Student "1" -- "0..*" Recruitment : 发起
+Student "1" -- "0..*" Application : 申请
+Recruitment "1" *-- "0..*" Application
+Student "1" -- "0..*" ContactConsent : 设置
+Recruitment "0..1" -- "0..1" ContactConsent : 发起者设置
+Application "0..1" -- "0..1" ContactConsent : 申请人设置
+Application "1" -- "1" ApplicationNotice
+note right of ContactConsent
+  每条授权属于一次招募或申请。
+  双方分别授权，未填仍可入队。
+end note
+note bottom of Recruitment
+  发起者占一席；审批时最多达到目标人数。
+  有效招募筛选排除已满、到期及不匹配帖子。
+end note
+@enduml
+
+@startuml class-b
+!pragma layout smetana
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam classAttributeIconSize 0
+title B 校园互助与失物招领类图｜UC-B01 至 UC-B05
+hide empty members
+class "学生" as Student
+class "求助帖" as HelpPost {
+  类别、标题、背景、所需帮助
+  可选交付地点、可选截止时间
+  状态、回复数
+  发布()
+  查看本人求助进展()
+}
+class "求助回复" as Reply {
+  正文、提交时间
+  回应求助()
+}
+class "解决记录" as Resolution {
+  解决说明、确认时间
+  确认解决()
+}
+class "招领帖" as LostFoundPost {
+  物品类别、大致位置、发现时间
+  公开线索、领取途径、状态
+  发布招领()
+}
+class "领取记录" as ClaimRecord {
+  确认时间
+  确认领取()
+}
+Student "1" -- "0..*" HelpPost : 发起
+Student "1" -- "0..*" Reply : 撰写
+Student "1" -- "0..*" LostFoundPost : 发布
+HelpPost "1" *-- "0..*" Reply
+HelpPost "1" *-- "0..1" Resolution
+LostFoundPost "1" *-- "0..1" ClaimRecord
+note bottom of HelpPost
+  已解决优先于回复数，零回复也可确认。
+  只有发起者能确认本人求助已解决。
+end note
+note bottom of LostFoundPost
+  只有发布者可确认实际交还。
+  招领详情仅包含公开线索，不含核对细节。
+end note
+@enduml
+
+@startuml class-c
+!pragma layout smetana
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam classAttributeIconSize 0
+title C 经验分享与检索类图｜UC-C01 至 UC-C05
+hide empty members
+class "学生" as Student
+class "授权版主" as Moderator
+class "经验帖" as Experience {
+  标题、正文、发布时间、适用学期
+  发布()
+  计算时效提示()
+  计算亲测有效数()
+}
+class "分类标签" as Tag {
+  课程代码、院系、经验类型
+}
+class "检索条件" as Query {
+  关键词、课程代码、院系、经验类型
+  排序方式
+}
+class "有效标记" as Vote {
+  标记时间
+}
+class "时效核验记录" as Review {
+  核验类型、核验时间、有效窗口
+  公告链接或文件编号
+}
+class "失效反馈" as Feedback {
+  原因、说明、提交时间、状态
+}
+class "反馈处理记录" as ReviewDecision {
+  结论、处理时间、公开依据
+}
+Student "1" -- "0..*" Experience : 发布
+Experience "0..*" -- "0..*" Tag
+Query ..> Experience : 匹配与排序
+Student "1" -- "0..*" Vote : 标记
+Experience "1" *-- "0..*" Vote
+Experience "1" *-- "0..*" Review
+Student "0..1" -- "0..*" Review : 作者自查
+Moderator "0..1" -- "0..*" Review : 官方核验
+Student "1" -- "0..*" Feedback : 提交
+Experience "1" *-- "0..*" Feedback
+Feedback "1" *-- "0..1" ReviewDecision
+Moderator "1" -- "0..*" ReviewDecision : 核实
+note bottom of Vote
+  每名学生对同一经验最多一条有效标记。
+end note
+note right of Review
+  每条核验由原作者或授权版主完成。
+  作者自查 90 天，官方核验 180 天。
+end note
+@enduml
+
+@startuml class-d
+!pragma layout smetana
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam classAttributeIconSize 0
+title D 举报处置类图｜UC-D01、UC-D02
+hide empty members
+class "学生" as Student
+class "授权管理员" as Moderator
+class "可举报内容" as ReportTarget {
+  内容编号、类型、可见性
+}
+class "举报" as Report {
+  受理编号、举报原因、补充材料、状态
+  提交或返回已有编号()
+  查看处理结果()
+}
+class "结案记录" as ReportDecision {
+  结论、可公开理由、操作账号、时间
+  记录并结案()
+}
+class "内容处置" as ContentAction {
+  隐藏或保留、处置时间
+}
+Student "1" -- "0..*" Report : 举报
+Student "1" -- "0..*" ReportTarget : 发布
+ReportTarget "1" -- "0..*" Report
+Report "1" *-- "0..1" ReportDecision
+Moderator "1" -- "0..*" ReportDecision : 结案
+ReportTarget "1" -- "0..*" ContentAction
+ReportDecision "0..*" -- "0..1" ContentAction : 执行或关联
+note bottom of Report
+  每个举报人对同一内容最多一条未结案举报。
+  举报资料仅本人及授权管理员可以查看。
+end note
+note bottom of ReportDecision
+  每条举报单独结案；同因可关联已有处置。
+  异因保留独立结论，隐藏动作不得重复。
+end note
+@enduml
