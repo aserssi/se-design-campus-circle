@@ -75,7 +75,7 @@ class "解决记录" as Resolution {
   确认解决()
 }
 class "招领帖" as LostFoundPost {
-  物品类别、大致位置、发现时间
+  物品类别、校区、大致位置、发现时间
   公开线索、领取途径、状态
   发布招领()
 }
@@ -111,6 +111,7 @@ class "学生" as Student
 class "授权版主" as Moderator
 class "经验帖" as Experience {
   标题、正文、发布时间、适用学期
+  原帖官方链接（可选）
   发布()
   计算时效提示()
   计算亲测有效数()

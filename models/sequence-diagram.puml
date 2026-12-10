@@ -1,221 +1,443 @@
-@startuml sequence-a
+@startuml sequence-a01
 skinparam defaultFontName Microsoft YaHei
 skinparam shadowing false
 skinparam backgroundColor #FFFFFF
 skinparam maxMessageSize 360
-title A 结伴招募、申请与审批｜UC-A01 至 UC-A05
+title UC-A01 发布结伴招募
+
 actor 发起者 as Owner
-actor 申请人 as Student
-actor 其他学生 as Other
+actor 申请人 as Applicant
 participant "校圈结伴" as System
 
-group UC-A01 发布结伴招募
-  Owner -> System : 输入分类、主题、校区、人数和截止时间
-  alt 信息完整且目标人数不少于 2
-    System --> Owner : 发布成功，发起者占一席，状态为招募中
-  else 信息缺失或人数不足
-    System --> Owner : 提示修正，不创建招募
-  end
+Owner -> System : 打开发布页面
+System --> Owner : 默认显示第 7 天 23:59 为截止时间
+Owner -> System : 提交分类、主题和描述、校区、目标人数及截止时间
+alt 信息完整且目标人数不少于 2
+  System --> Owner : 发布成功，状态为招募中，发起者占一席
+else 缺少主题描述或目标人数小于 2
+  System --> Owner : 提示修正，不创建招募
 end
-group UC-A02 筛选结伴招募
-  Student -> System : 选择校区、分类、仅看招募中
-  System --> Student : 仅有效匹配项；无匹配显示空态
-end
-group UC-A03 提交结伴申请
-  Student -> System : 提交附言和可选联系方式授权
-  alt 招募有效且首次申请
-    System --> Student : 已申请，待处理
-    System --> Owner : 管理列表可见申请及附言，暂不展示联系方式
-  else 重复提交
-    System --> Student : 已提交过申请，不新增记录或通知
-  else 招募已经满员或结束
-    System --> Student : 不接受新申请
-  end
-  Other -> System : 查看公开详情或直接请求私有申请
-  System --> Other : 公开详情不含私密字段；越权私有请求返回 403
-end
-group UC-A04 审批最后一席
-  Owner -> System : 同时确认两名待审批学生加入
-  alt 招募有效且只剩一席
-    System --> Owner : 恰好一人入队，已成队，其他待审批申请失效
-    System --> Student : 若本人获准，按对方独立授权显示联系方式
-  else 已到期或名额已被占用
-    System --> Owner : 拒绝晚到审批，人数不变
-  end
-  Other -> System : 查看审批列表或提交审批
-  System --> Other : 403，不返回私密字段，人数和申请状态不变
-end
-group UC-A05 主动关闭招募
-  Owner -> System : 填写关闭原因并确认
-  System --> Owner : 已结束，显示原因和时间，关闭待审批申请
-  Other -> System : 请求关闭他人招募
-  System --> Other : 403，状态与申请队列不变
+opt 招募中到达截止时间
+  System -> System : 结束招募，停止接收申请，关闭待审批申请
+  Applicant -> System : 查看我的申请
+  System --> Applicant : 显示已关闭（招募已到期）
+  Owner -> System : 尝试批准该申请
+  System --> Owner : 拒绝，提示招募已到期
 end
 @enduml
 
-@startuml sequence-b
+@startuml sequence-a02
 skinparam defaultFontName Microsoft YaHei
 skinparam shadowing false
 skinparam backgroundColor #FFFFFF
 skinparam maxMessageSize 360
-title B 校园互助与失物认领｜UC-B01 至 UC-B05
+title UC-A02 筛选结伴招募
+
+actor 学生 as Student
+participant "校圈结伴" as System
+
+Student -> System : 选择校区、活动分类和仅看招募中
+System -> System : 排除已成队、已到期及不匹配的招募
+alt 有匹配项
+  System --> Student : 首屏显示有效招募及剩余席位
+else 无匹配项
+  System --> Student : 显示空态，不混入无关或过期招募
+end
+note over Student,System : 正常负载下两种首屏均在 1 秒内显示
+@enduml
+
+@startuml sequence-a03
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam maxMessageSize 360
+title UC-A03 提交结伴申请
+
+actor 申请人 as Applicant
+actor 发起者 as Owner
+actor 无关学生 as Other
+participant "校圈结伴" as System
+
+Applicant -> System : 提交附言并选择是否分享联系方式，可不填写
+alt 有效招募且首次申请
+  System --> Applicant : 已申请，待处理，可查询本人记录
+  Owner -> System : 查看申请管理列表
+  System --> Owner : 显示申请和附言，审批前隐藏联系方式
+else 已提交过申请
+  System --> Applicant : 提示重复，不新增记录或通知
+else 已满或已结束（含到期）
+  System --> Applicant : 不接受新申请
+end
+Other -> System : 查看公开招募详情
+System --> Other : 正常返回，不含附言或联系方式
+Other -> System : 请求他人的私有申请
+System --> Other : 返回 403，不含私密字段
+ref over Applicant,System : UC-A04：未填联系方式也可获准入队，在站内联系
+@enduml
+
+@startuml sequence-a04
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam maxMessageSize 360
+title UC-A04 审核结伴申请
+
+actor 发起者 as Owner
+actor 获准的申请人 as Applicant
+actor 未获准的申请人 as OtherApplicant
+actor 无关学生 as Other
+participant "校圈结伴" as System
+
+group 审批有效招募
+  Owner -> System : 查看待审批申请
+  System --> Owner : 返回发起者可管理的待审批申请
+  alt 尚有多于一席且未到期
+    Owner -> System : 批准一条申请
+    System -> System : 记录入队并增加一人
+    System --> Owner : 审批成功，继续招募
+  else 最后一席，两条待审批申请
+    par 请求 1
+      Owner -> System : 批准申请人 C
+    else 请求 2
+      Owner -> System : 批准申请人 D
+    end
+    System -> System : 串行处理，先处理的请求占用最后一席
+    alt C 的请求先占位
+      System -> System : C 入队，D 的申请失效，人数 2/3 → 3/3，招募已成队
+      System --> Owner : C 的请求成功
+      System --> Owner : D 的请求失败，提示名额已满
+    else D 的请求先占位
+      System -> System : D 入队，C 的申请失效，人数 2/3 → 3/3，招募已成队
+      System --> Owner : D 的请求成功
+      System --> Owner : C 的请求失败，提示名额已满
+    end
+    note over Owner,System : 已成队后关闭新申请入口
+  else 已到期或名额已满
+    Owner -> System : 尝试批准另一条申请
+    System --> Owner : 拒绝，提示到期或名额已满，人数不变
+  end
+end
+group 入队后查看联系方式与站内联系
+  Owner -> System : 查询获准申请人的联系方式
+  System --> Owner : 仅显示申请人本人已授权且已填写的联系方式
+  Applicant -> System : 查询发起者的联系方式
+  System --> Applicant : 仅显示发起者本人已授权且已填写的联系方式
+  note over Owner,Applicant : 双方分别授权。未填写联系方式也可获准入队
+  Applicant -> System : 通过站内消息联系发起者
+  System --> Owner : 站内消息可查看
+  OtherApplicant -> System : 查看未获准入队的结果
+  System --> OtherApplicant : 不展示发起者或已入队者的联系方式
+end
+Other -> System : 尝试查看审批列表或提交审批
+System --> Other : 返回 403，不返回私密字段，人数和申请状态不变
+@enduml
+
+@startuml sequence-a05
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam maxMessageSize 360
+title UC-A05 结束结伴招募
+
+actor 发起者 as Owner
+actor 已申请学生 as Applicant
+actor 无关学生 as Other
+participant "校圈结伴" as System
+
+Owner -> System : 为招募中或已成队的帖子填写关闭原因并确认
+System -> System : 结束招募，关闭新申请入口及原待审批申请
+System --> Owner : 返回已结束状态、关闭原因和时间
+Applicant -> System : 查看招募详情和本人申请
+System --> Applicant : 显示招募已结束及本人的申请状态
+note over Owner,System : 原已成队且活动未取消时，保留既有站内联系
+Other -> System : 尝试结束他人的招募
+System --> Other : 返回 403，招募及申请状态不变
+@enduml
+
+@startuml sequence-b01
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam maxMessageSize 360
+title UC-B01 发布校园求助
+
 actor 求助发起者 as Owner
+participant "校圈互助" as System
+
+Owner -> System : 提交类别、标题、背景、所需帮助和可选交付信息
+alt 已填写所需帮助
+  System --> Owner : 新帖进入列表，详情显示待回应、回复数为 0
+else 缺少所需帮助
+  System --> Owner : 提示补全，不创建帖子
+end
+@enduml
+
+@startuml sequence-b02
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam maxMessageSize 360
+title UC-B02 回应校园求助
+
 actor 回应者 as Helper
+actor 求助发起者 as Owner
+participant "校圈互助" as System
+
+Helper -> System : 打开其他同学的待回应求助
+System --> Helper : 显示求助详情
+Helper -> System : 提交第一条非空回复
+System --> Helper : 回复已发布，回复数为 1，求助转为已有回应
+Owner -> System : 重新打开原帖
+System --> Owner : 显示回复内容和提交时间，可在原帖继续补充
+@enduml
+
+@startuml sequence-b03
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam maxMessageSize 360
+title UC-B03 查看求助进展
+
+actor 求助发起者 as Owner
+participant "校圈互助" as System
+
+Owner -> System : 打开自己的求助记录
+System --> Owner : 返回本人各帖状态和最近回应
+alt 零回复且未解决
+  System --> Owner : 待回应
+else 有回复且未解决
+  System --> Owner : 已有回应，显示回复数和最新回复时间
+  Owner -> System : 点开原帖
+  System --> Owner : 展示该帖的回复
+else 已确认解决
+  System --> Owner : 已解决，即使回复数为 0
+end
+@enduml
+
+@startuml sequence-b04
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam maxMessageSize 360
+title UC-B04 确认求助结果
+
+actor 求助发起者 as Owner
+actor 其他学生 as Other
+participant "校圈互助" as System
+
+Owner -> System : 已实际解决，填写解决说明并确认
+System -> System : 保存说明及确认时间，状态更新为已解决
+System --> Owner : 我的求助记录和详情同时显示已解决
+Other -> System : 查看原帖
+System --> Other : 显示结果、解决说明及确认时间
+Other -> System : 尝试将别人的未解决求助标为已解决
+System --> Other : 拒绝，不改变状态，不写入说明或确认时间
+@enduml
+
+@startuml sequence-b05
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam maxMessageSize 360
+title UC-B05 发布招领并确认领取
+
 actor 招领发布者 as Poster
 actor 其他学生 as Other
 participant "校圈互助" as System
 
-group UC-B01 发布校园求助
-  Owner -> System : 提交标题、问题背景、所需帮助和可选信息
-  alt 已填写所需帮助
-    System --> Owner : 发布成功，待回应，回复数为 0
-  else 缺少所需帮助
-    System --> Owner : 提示补充，帖子未创建
-  end
-end
-group UC-B02 回复与 UC-B03 查看进展
-  opt 收到第一条非空回复
-    Helper -> System : 在原帖提交回复
-    System --> Helper : 已发布回复
-  end
-  Owner -> System : 打开自己的求助记录
-  alt 零回复且未解决
-    System --> Owner : 待回应
-  else 有回复且未解决
-    System --> Owner : 已有回应、回复数和最新回复时间
-  else 已确认解决
-    System --> Owner : 已解决，即使回复数为 0
-  end
-end
-group UC-B04 确认求助结果
-  Owner -> System : 在线上或线下解决后，填写解决说明并确认
-  System --> Owner : 记录确认时间，详情和记录显示已解决
-  Other -> System : 尝试确认他人的求助已解决
-  System --> Other : 拒绝，不改变状态或写入解决记录
-end
-group UC-B05 发布招领并确认领取
-  Poster -> System : 发布公开线索与领取途径
-  System --> Poster : 待认领，不公开核对细节
-  Other -> System : 尝试替他人确认领取
-  System --> Other : 拒绝，保留待认领状态和原时间
-  Poster -> System : 确认实物已交还
-  System --> Poster : 写入确认时间
-  Other -> System : 再次查看列表或详情
-  System --> Other : 已领取，仍无核对细节
-end
+Poster -> System : 发布物品类别、大致位置、发现时间、公开线索和领取途径
+System --> Poster : 创建帖子，显示待认领，联系方式或证件号不必填写
+Other -> System : 尝试替他人确认领取
+System --> Other : 拒绝，保持待认领且不写入确认时间
+Poster -> System : 实物交还后确认领取
+System --> Poster : 记录确认时间并更新为已领取
+Other -> System : 重新打开列表或详情
+System --> Other : 显示已领取，详情仍不公开核对细节
 @enduml
 
-@startuml sequence-c
+@startuml sequence-c01
 skinparam defaultFontName Microsoft YaHei
 skinparam shadowing false
 skinparam backgroundColor #FFFFFF
 skinparam maxMessageSize 360
-title C 经验发布、检索、核验与纠错｜UC-C01 至 UC-C05
+title UC-C01 发布校园经验
+
+actor 经验作者 as Author
+participant "校圈经验库" as System
+
+Author -> System : 提交标题、正文、课程和院系标签、适用学期
+System -> System : 保存经验并使其可在检索库筛选
+System --> Author : 1 秒内发布经验卡片，显示标签和适用学期
+@enduml
+
+@startuml sequence-c02
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam maxMessageSize 360
+title UC-C02 检索校园经验
+
+actor 查阅者 as Reader
+participant "校圈经验库" as System
+
+Reader -> System : 输入关键词，组合课程、院系或经验类型筛选
+alt 有匹配项
+  System --> Reader : 返回匹配列表，首屏前 10 条，高亮关键词
+  note over Reader,System : 卡片显示发布者、适用年份和亲测有效数
+else 无匹配项
+  System --> Reader : 返回合法空结果与首屏空态
+end
+note over Reader,System
+  功能场景的匹配列表在 1.5 秒内返回。
+  NFR-D03 单独使用至少 5,000 条模拟经验做高峰验收：
+  预热 1 分钟，稳态 100 QPS 持续 3 分钟，共 18,000 次；
+  至少 95% 在 1.5 秒内返回有效结果，失败率低于 0.1%；
+  独立测 30 次首屏，P95 不超过 2.0 秒。
+end note
+@enduml
+
+@startuml sequence-c03
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam maxMessageSize 360
+title UC-C03 查阅并核验经验时效
+
 actor 经验作者 as Author
 actor 查阅者 as Reader
 actor 授权版主 as Moderator
 participant "校圈经验库" as System
 
-group UC-C01 发布校园经验
-  Author -> System : 提交标题、正文、标签和适用学期
-  System --> Author : 保存并发布经验卡片，随后可筛选
+opt 作者自查
+  Author -> System : 确认经验现行有效
+  System --> Author : 保存自查记录，有效期 90 天
 end
-group UC-C02 检索校园经验
-  Reader -> System : 关键词和多维条件检索
-  alt 匹配经验
-    System --> Reader : 返回匹配列表、首屏前 10 条与关键词高亮
-  else 没有匹配
-    System --> Reader : 返回合法空结果与首屏空态
-  end
-  note over Reader,System
-    NFR-D03 候选验收使用至少 5,000 条模拟经验。
-    预热 1 分钟后按 100 QPS 稳态运行 3 分钟，共 18,000 次。
-    至少 95% 在 1.5 秒内返回有效结果，失败率低于 0.1%。
-    另测 30 次首屏，P95 不超过 2.0 秒。
-  end note
+opt 官方核验
+  Moderator -> System : 提交官方公告链接或文件编号
+  System --> Moderator : 保存官方核验记录，有效期 180 天
 end
-group UC-C03 查阅与核验时效
-  opt 作者自查
-    Author -> System : 确认现行有效
-    System --> Author : 保存 90 天有效的作者自查
-  end
-  opt 授权版主核验
-    Moderator -> System : 提交公告链接或文件编号
-    System --> Moderator : 保存 180 天有效的官方核验
-  end
-  Reader -> System : 查看经验详情
-  System --> Reader : 按状态图规则展示失效提示、核验徽章或过期预警
-end
-group UC-C04 标记有效
-  Reader -> System : 标记亲测有效
-  alt 首次标记
-    System --> Reader : 计数增加；达到 10 显示社区精选
-  else 重复标记
-    System --> Reader : 提示已标记，计数不变
-  end
-  note over Reader,System : 有用度按计数降序，同票按发布时间降序
-end
-group UC-C05 反馈并核实失效
-  Reader -> System : 提交原因与 50 字以内的说明
-  System --> Reader : 1 秒内确认记录，显示待核实
-  System --> Author : 发送站内通知
-  Moderator -> System : 核实公开依据
-  alt 依据充分
-    System --> Reader : 更新为已确认失效，详情提示失效
-  else 依据不足
-    System --> Reader : 更新为未能核实，原时效不变
-  end
+Reader -> System : 查看经验详情
+System -> System : 按状态图的优先级计算展示状态
+alt 已确认失效，且无较新的有效官方核验
+  System --> Reader : 显示确认失效提示
+else 存在有效官方核验
+  System --> Reader : 显示官方已核验，展示公告链接或文件编号
+else 存在有效作者自查
+  System --> Reader : 显示作者自查有效
+else 特定分类经验发布超过 180 天且没有有效核验
+  System --> Reader : 显示时效提醒及标记求核验，有原帖官方链接时提供查看入口
+else 其他情形
+  System --> Reader : 正常显示经验详情
 end
 @enduml
 
-@startuml sequence-d
+@startuml sequence-c04
 skinparam defaultFontName Microsoft YaHei
 skinparam shadowing false
 skinparam backgroundColor #FFFFFF
 skinparam maxMessageSize 360
-title D 举报受理、结案和权限｜UC-D01、UC-D02
+title UC-C04 标记经验有效
+
+actor 查阅者 as Reader
+participant "校圈经验库" as System
+
+Reader -> System : 对某条经验标记亲测有效
+alt 本账号首次标记该帖
+  System --> Reader : 有效数加 1，标记高亮；达到 10 显示社区精选
+else 本账号已标记
+  System --> Reader : 提示已标记，有效数不变
+end
+Reader -> System : 在经验列表选择按有用度排序
+System --> Reader : 有效数降序，同票按发布时间降序
+@enduml
+
+@startuml sequence-c05
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam maxMessageSize 360
+title UC-C05 提交并核实失效反馈
+
+actor 查阅者 as Reader
+actor 经验作者 as Author
+actor 授权版主 as Moderator
+participant "校圈经验库" as System
+
+Reader -> System : 提交失效原因与 50 字以内的说明
+System --> Reader : 1 秒内确认记录，显示说明、昵称、日期及待核实状态
+System --> Author : 发送站内通知
+note over Reader,System : 待核实时保留原帖核验状态
+opt 版主核查公开依据
+  Moderator -> System : 提交核实结论和依据
+  alt 依据充分
+    System --> Moderator : 保存已确认失效的结论
+  else 依据不足
+    System --> Moderator : 保存未能核实的结论
+  end
+  Reader -> System : 重新查看原帖
+  System --> Reader : 显示处理状态；确认失效时优先显示失效提示
+end
+ref over Moderator,System : UC-C03：较新的有效官方核验可恢复展示，保留旧反馈记录
+@enduml
+
+@startuml sequence-d01
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam maxMessageSize 360
+title UC-D01 提交举报并查看结果
+
 actor 举报人 as Reporter
-actor 其他用户 as Other
-actor "授权管理员" as Moderator
-actor 被处置作者 as Author
 participant "校圈治理" as System
 
-group UC-D01 提交与查看举报
-  Reporter -> System : 选择原因并提交
-  alt 自己已有对同一内容的未结案举报
-    System --> Reporter : 返回原受理编号
-  else 首次提交或来自不同学生
-    System --> Reporter : 单独受理，返回独立编号
+Reporter -> System : 选择举报原因并提交
+alt 自己已有对同一内容的未结案举报
+  System --> Reporter : 返回原受理编号，不新增待处理记录
+else 本人首次提交或由不同学生发起
+  System --> Reporter : 分别受理，返回独立编号；公开讨论区无新留言
+end
+Reporter -> System : 打开我的举报
+System --> Reporter : 显示自己的待处理记录和关联目标
+ref over Reporter,System : UC-D02：授权管理员处理并结案
+Reporter -> System : 结案后刷新同一受理记录
+System --> Reporter : 显示已结案、处理结论及可公开说明
+note over Reporter,System
+  原内容已隐藏时，举报人仍可查看本人的结案结果。
+  NFR-D04：列表仅返回本人记录，越权请求被拒绝。
+end note
+@enduml
+
+@startuml sequence-d02
+skinparam defaultFontName Microsoft YaHei
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam maxMessageSize 360
+title UC-D02 处置举报并留痕
+
+actor 授权管理员 as Moderator
+actor 被处置作者 as Author
+actor 其他用户 as Other
+participant "校圈治理" as System
+
+Moderator -> System : 查看待处理举报及权限内材料，提交决定和公开理由
+alt 未填写可公开理由
+  System --> Moderator : 拒绝结案，不新增记录或改变状态
+else 目标仍可见
+  System --> Moderator : 保存隐藏或保留决定，单独结案并移出待处理队列
+  opt 决定隐藏
+    System --> Author : 仅提供目标、处置结果和可公开理由
   end
+else 目标已隐藏且同因
+  System --> Moderator : 关联原处置，保留本次独立结案人和时间，不重复通知作者
+else 目标已隐藏且异因
+  System --> Moderator : 保存独立复核结论，证据不足也保留原隐藏状态
 end
-group UC-D02 管理员结案
-  Moderator -> System : 查看待处理举报并审查证据
-  alt 缺少可公开理由
-    System --> Moderator : 拒绝结案，不改举报和内容状态
-  else 目标仍可见
-    Moderator -> System : 提交隐藏或保留决定与理由
-    System --> Moderator : 保存处置记录并单独结案
-    opt 隐藏内容
-      System --> Author : 仅告知目标、处置结果和可公开理由
-    end
-  else 目标已隐藏且是同因
-    Moderator -> System : 关联原内容处置，分别结案
-    System --> Moderator : 记录本次结案人和时间，保持原隐藏状态
-  else 目标已隐藏且是异因
-    Moderator -> System : 独立复核是否成立及可公开理由
-    System --> Moderator : 保存独立结论，保持原隐藏状态
-  end
-end
-group NFR-D04 权限与字段验证
-  Reporter -> System : 查询自己的受理编号
-  System --> Reporter : 仅自己的可见记录及公开结论
-  Other -> System : 越权查看举报详情或操作结案
-  System --> Other : 拒绝，不返回私密字段、不改变状态
-  note right of System
-    未登录、被举报人、无关同学不能访问私密举报。
-    举报人没有结案权限，作者通知不含举报人或材料。
-  end note
-end
+Other -> System : 越权请求查看举报详情或执行结案
+System --> Other : 拒绝，不返回私密字段，不改变状态
+note over Moderator,System
+  NFR-D04：按角色限制读取及结案操作。
+  举报者只看本人材料且不能结案；未登录、被举报人及无关学生不能访问私密举报。
+end note
 @enduml
 
 @startuml sequence-notification
@@ -223,7 +445,7 @@ skinparam defaultFontName Microsoft YaHei
 skinparam shadowing false
 skinparam backgroundColor #FFFFFF
 skinparam maxMessageSize 360
-title A 结伴申请通知故障与恢复｜NFR-D05
+title NFR-D05 结伴申请通知故障与恢复｜UC-A03、UC-A04
 actor 申请人甲 as First
 actor 申请人乙 as Second
 actor 发起者 as Owner

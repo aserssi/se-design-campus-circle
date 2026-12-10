@@ -77,17 +77,19 @@ skinparam shadowing false
 skinparam backgroundColor #FFFFFF
 title C 经验时效与失效反馈状态图｜UC-C03、UC-C05
 state "经验时效展示" as Experience {
-  state "按规则确定显示" as Evaluate <<choice>>
+  state "重新判定展示" as Evaluate <<choice>>
   state "常态展示" as Normal
   state "过期预警" as Stale
   state "作者自查有效" as SelfValid
   state "官方已核验" as Official
   state "确认失效提示" as Invalid
   [*] --> Evaluate
-  Evaluate --> Invalid : [确认失效优先]
-  Evaluate --> Official : [有效官方核验]
-  Evaluate --> SelfValid : [有效作者自查]
-  Evaluate --> Stale : [超过 180 天且需预警]
+  Invalid --> Evaluate : 收到更晚的官方核验
+  Official --> Evaluate : 官方核验到期
+  Evaluate --> Invalid : [已确认失效\n且无更晚的有效官方核验]
+  Evaluate --> Official : [有效官方核验\n且无未解除的失效提示]
+  Evaluate --> SelfValid : [无前两种情况\n且有有效作者自查]
+  Evaluate --> Stale : [指定分类超过 180 天\n且无有效核验、无失效提示]
   Evaluate --> Normal : [以上均不满足]
 }
 state "失效反馈" as Feedback {
@@ -98,8 +100,10 @@ state "失效反馈" as Feedback {
   Pending --> Confirmed : 版主核实 [依据充分] / 保存结论、公开依据
   Pending --> Unverified : 版主核实 [依据不足] / 保存结论、公开依据
 }
+Experience -[hidden]down-> Feedback
 note bottom of Experience
-  查看详情时重新计算，按以下顺序取第一个符合的状态：
+  查看详情、确认失效、自查更新或核验窗口到期时重新判定。
+  按以下顺序取第一个符合的状态：
   确认失效且无更新的有效官方核验 → 官方核验有效
   → 作者自查有效 → 指定分类发布超过 180 天预警。
 end note
