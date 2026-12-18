@@ -1,8 +1,18 @@
 # 校圈概要设计规约
 
-**第 6 课评审稿 v0.1**　依据 [SRS v1.0](../srs.md) 和 [需求分析规约 v1.0](../requirements-analysis.md) 编制。概要设计尚未评审。
+**第 6 课评审稿 v0.1**　依据 [SRS v1.0](../srs.md) 和 [需求分析规约 v1.0](../requirements-analysis.md) 编制。概要设计尚未取得教师签字，当前版本保留在[草稿 PR #39](https://github.com/aserssi/se-design-campus-circle/pull/39)。
 
-[课堂展示](briefing.md) · [主讲稿与答疑](talk.md) · [架构决策](../adr/0001-layered-monolith.md) · [数据库 ER 图](database.md) · [API 契约](../api/README.md) · [验证记录](verification.md)
+[课堂展示](briefing.md) · [主讲稿与答疑](talk.md) · [架构选型](../adr/0001-layered-monolith.md) · [审批并发决策](../adr/0002-last-seat.md) · [数据库 ER 图](database.md) · [API 契约](../api/README.md) · [验证记录](verification.md)
+
+### 第 6 课提交材料
+
+| 交付项 | 核对入口 | 进度 |
+| --- | --- | --- |
+| 概要设计规约 | 本页的系统架构、[数据库 ER 图](database.md)及[接口说明](../api/README.md) | 评审稿已齐，待教师确认 |
+| 架构决策记录 | [ADR-0001 分层单体](../adr/0001-layered-monolith.md)、[ADR-0002 并发审批](../adr/0002-last-seat.md) | 已随 PR 提交 |
+| API 契约 | [OpenAPI 3.0.3](../api/openapi.yaml)、[检查结果](verification.md#契约与追溯) | 已校验，随 PR 提交 |
+
+下次课讨论材料包括[构件级详细设计](components.md)、[迭代计划](iteration-plan.md)和[测试计划](test-plan.md)，均为草稿。实际评审与合并以 PR 状态为准。
 
 ## 1. 系统边界与架构
 
@@ -43,7 +53,7 @@
 3. **联系方式。** 入队后按对方的授权单独判断是否返回联系方式。未填写仍可站内联系。未获准者和无关学生不能查看他人的私密申请。每个接口都在服务端检查身份。
 4. **结束。** 招募中到期、发起者主动结束和满员导致的申请失效分别记录为 `EXPIRED`、`CLOSED`、`FULL`。成队后若未取消活动，主动结束仍保留既有站内联系。
 
-[三表关系与事务顺序](database.md#最后一席的事务顺序) · [两个 HTTP 示例](../api/README.md#两条课堂接口)
+[三表关系与事务顺序](database.md#最后一席的事务顺序) · [并发审批时序图](components.md#最后一席的处理顺序) · [两个 HTTP 示例](../api/README.md#两条课堂接口)
 
 ### 其他三个模块的易错分支
 
@@ -91,4 +101,4 @@
 
 当前提交供课堂评审。评审后在本次 PR 中逐条记录意见、对应修改和复核结果。教师在纸质评审表签字或通过 Issue 留下明确确认后，记录实际评审依据，再由张茗博统一核对并合并。需求分析的签字仅对应上一阶段。
 
-下一阶段以 [UC-A03](../srs.md#fr-a03-提交结伴申请) 和 [UC-A04](../srs.md#fr-a04-审核结伴申请) 为首个可演示的迭代目标。计划用一至两周跑通发起招募、提交申请、审批入队和结果查询，验收时增加重复申请、越权审批、并发最后一席三个反例。
+[首轮计划](iteration-plan.md#m1-从第一天到演示)用 8 个工作日跑通发布、申请、审批、联系和结束招募。验收包含重复申请、越权审批、并发最后一席及通知中断恢复。

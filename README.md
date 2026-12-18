@@ -88,6 +88,8 @@
 
 [系统架构图](docs/design/diagrams/architecture.svg) · [数据库 ER 图](docs/design/database.md) · [API 契约](docs/api/README.md) · [架构决策](docs/adr/0001-layered-monolith.md)
 
+[构件级设计草稿](docs/design/components.md) · [迭代计划草稿](docs/design/iteration-plan.md) · [测试与验收计划](docs/design/test-plan.md)
+
 ## 第 3 课前需求交付
 
 | 模块 | 调研与需求文档 | 故事 Issue |

@@ -1,6 +1,6 @@
 # 校圈第 6 课主讲稿与答疑
 
-投影打开[课堂展示页](briefing.md)，一人主讲，其他成员按提问补充。开讲前备好上次课的纸质评审表、[分析模型源文件](../../models/README.md)和[追溯矩阵](../requirements-traceability.md)。本轮概要设计等课堂评审后再记录结论。
+投影打开[课堂展示页](briefing.md)，一人主讲，其他成员按提问补充。开讲前备好上次课的纸质评审表、[分析模型源文件](../../models/README.md)和[追溯矩阵](../requirements-traceability.md)。本轮概要设计等课堂评审后再记录结论。若追问下一阶段，可打开[构件级设计](components.md)和[首轮演示脚本](iteration-plan.md#第一次演示的脚本)。
 
 | 时间 | 投影位置 | 讲解重点 |
 | --- | --- | --- |

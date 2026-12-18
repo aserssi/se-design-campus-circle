@@ -1,0 +1,51 @@
+@startuml approval-sequence
+skinparam DefaultFontName Microsoft YaHei
+skinparam DefaultFontSize 15
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam ParticipantBackgroundColor #E6F1F8
+skinparam ParticipantBorderColor #31546F
+skinparam ArrowColor #31546F
+skinparam LifeLineBorderColor #92AABA
+skinparam NoteBackgroundColor #ECF8F2
+skinparam NoteBorderColor #568571
+skinparam sequenceMessageAlign center
+hide footbox
+
+actor "招募发起者" as Owner
+boundary "审批接口\nController" as Api
+control "事务甲\n审批 301" as A
+control "事务乙\n审批 302" as B
+database "MySQL\n招募 42" as Db
+
+note over Owner,Db
+  初始 2/3，申请 301 和 302 均为待审批。以下展示事务甲先获得锁的情况。
+end note
+
+Owner -> Api : 同意申请 301
+Api -> Api : 校验身份与编号格式
+Api -> A : approve(42, 301)
+A -> Db : 开始事务，锁定招募 42
+Db --> A : 返回发起者、容量、截止时间
+Owner -> Api : 同意申请 302
+Api -> Api : 校验身份与编号格式
+Api -> B : approve(42, 302)
+B -> Db : 请求锁定同一条招募
+note over B,Db : 等待事务甲释放锁
+
+A -> A : 核对权限和截止时间
+A -> Db : 核对 301 归属、状态和人数
+Db --> A : 301 待审批，剩 1 席
+A -> Db : 批准 301，其余待审批申请标为 FULL
+A -> Db : 一起提交，释放锁
+A --> Api : 已成队，人数 3/3
+Api --> Owner : 200 APPROVED
+
+Db --> B : 取得招募 42 的锁
+B -> B : 核对发起者与截止时间
+B -> Db : 核对 302 归属、状态和人数
+Db --> B : 302 已满员失效，人数 3/3
+B -> Db : 回滚本次事务，释放锁
+B --> Api : TEAM_FULL
+Api --> Owner : 409 TEAM_FULL
+@enduml

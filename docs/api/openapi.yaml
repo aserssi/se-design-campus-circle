@@ -1802,7 +1802,7 @@ components:
           pattern: \S
           maxLength: 100
           writeOnly: true
-          description: 本人自愿填写。未授权时不保存，留空也可申请。
+          description: 发起者自愿填写。未授权时不保存，未填写时省略该字段。
     Recruitment:
       type: object
       additionalProperties: false
@@ -1868,6 +1868,7 @@ components:
         remaining:
           type: integer
           minimum: 0
+          description: 名额上限减去当前人数。是否接受新申请另由招募状态决定。
         endReason:
           type: string
           minLength: 1
@@ -1876,6 +1877,44 @@ components:
         endedAt:
           type: string
           format: date-time
+      oneOf:
+      - properties:
+          status:
+            type: string
+            enum:
+            - OPEN
+          remaining:
+            type: integer
+            minimum: 1
+        not:
+          anyOf:
+          - required:
+            - endReason
+          - required:
+            - endedAt
+      - properties:
+          status:
+            type: string
+            enum:
+            - FULL
+          remaining:
+            type: integer
+            enum:
+            - 0
+        not:
+          anyOf:
+          - required:
+            - endReason
+          - required:
+            - endedAt
+      - properties:
+          status:
+            type: string
+            enum:
+            - ENDED
+        required:
+        - endReason
+        - endedAt
     CreateApplication:
       type: object
       additionalProperties: false
@@ -1896,7 +1935,7 @@ components:
           pattern: \S
           maxLength: 100
           writeOnly: true
-          description: 本人自愿填写。未授权时不保存，留空也可申请。
+          description: 申请人自愿填写。未授权时不保存，未填写时省略该字段。
     ApplicationReceipt:
       type: object
       additionalProperties: false
@@ -1959,6 +1998,25 @@ components:
         decidedAt:
           type: string
           format: date-time
+      oneOf:
+      - properties:
+          status:
+            type: string
+            enum:
+            - PENDING
+        not:
+          required:
+          - decidedAt
+      - properties:
+          status:
+            type: string
+            enum:
+            - APPROVED
+            - FULL
+            - EXPIRED
+            - CLOSED
+        required:
+        - decidedAt
     Approval:
       type: object
       additionalProperties: false
@@ -1997,7 +2055,7 @@ components:
       properties:
         inAppAvailable:
           type: boolean
-          description: 未勾选时，界面提交 false。允许不填写联系方式。
+          description: 当前双方是否仍可在站内联系。
         contact:
           type: string
           minLength: 1
@@ -2023,7 +2081,7 @@ components:
           maxLength: 2000
         fromMe:
           type: boolean
-          description: 未勾选时，界面提交 false。允许不填写联系方式。
+          description: 该消息的发送者是否为当前登录用户。
         sentAt:
           type: string
           format: date-time
@@ -2052,7 +2110,7 @@ components:
           maxLength: 240
         cancelled:
           type: boolean
-          description: 未勾选时，界面提交 false。允许不填写联系方式。
+          description: 活动是否取消。仅结束招募且活动继续时为 false。
     HelpProgress:
       type: object
       additionalProperties: false
@@ -2106,6 +2164,22 @@ components:
             type: string
             enum:
             - RESOLVED
+      allOf:
+      - oneOf:
+        - properties:
+            replyCount:
+              type: integer
+              enum:
+              - 0
+          not:
+            required:
+            - lastReplyAt
+        - properties:
+            replyCount:
+              type: integer
+              minimum: 1
+          required:
+          - lastReplyAt
     HelpReply:
       type: object
       additionalProperties: false
@@ -2463,10 +2537,29 @@ components:
           minimum: 0
         featured:
           type: boolean
-          description: 未勾选时，界面提交 false。允许不填写联系方式。
+          description: 亲测有效人数达到 10 人时为 true。
         markedByMe:
           type: boolean
-          description: 未勾选时，界面提交 false。允许不填写联系方式。
+          description: 当前学生是否已经对这条经验标记亲测有效。
+      allOf:
+      - oneOf:
+        - properties:
+            helpfulCount:
+              type: integer
+              minimum: 0
+              maximum: 9
+            featured:
+              type: boolean
+              enum:
+              - false
+        - properties:
+            helpfulCount:
+              type: integer
+              minimum: 10
+            featured:
+              type: boolean
+              enum:
+              - true
     SearchResults:
       type: object
       additionalProperties: false
@@ -2497,7 +2590,7 @@ components:
           maximum: 10
         hasNext:
           type: boolean
-          description: 未勾选时，界面提交 false。允许不填写联系方式。
+          description: 当前筛选与排序下是否还有下一页。
     Verification:
       type: object
       additionalProperties: false
@@ -2611,6 +2704,43 @@ components:
           - UNVERIFIED
         review:
           $ref: '#/components/schemas/FeedbackDecision'
+      oneOf:
+      - properties:
+          status:
+            type: string
+            enum:
+            - PENDING
+        not:
+          required:
+          - review
+      - properties:
+          status:
+            type: string
+            enum:
+            - INVALID
+          review:
+            type: object
+            properties:
+              result:
+                type: string
+                enum:
+                - INVALID
+        required:
+        - review
+      - properties:
+          status:
+            type: string
+            enum:
+            - UNVERIFIED
+          review:
+            type: object
+            properties:
+              result:
+                type: string
+                enum:
+                - UNVERIFIED
+        required:
+        - review
     ExperienceDetail:
       type: object
       additionalProperties: false
@@ -2672,10 +2802,10 @@ components:
           minimum: 0
         featured:
           type: boolean
-          description: 未勾选时，界面提交 false。允许不填写联系方式。
+          description: 亲测有效人数达到 10 人时为 true。
         markedByMe:
           type: boolean
-          description: 未勾选时，界面提交 false。允许不填写联系方式。
+          description: 当前学生是否已经对这条经验标记亲测有效。
         body:
           type: string
           minLength: 1
@@ -2707,7 +2837,27 @@ components:
             type: string
             enum:
             - SELF
+          verification:
+            type: object
+            properties:
+              kind:
+                type: string
+                enum:
+                - SELF
+        required:
+        - verification
+      - properties:
+          freshness:
+            type: string
+            enum:
             - OFFICIAL
+          verification:
+            type: object
+            properties:
+              kind:
+                type: string
+                enum:
+                - OFFICIAL
         required:
         - verification
       - properties:
@@ -2720,6 +2870,25 @@ components:
         not:
           required:
           - verification
+      allOf:
+      - oneOf:
+        - properties:
+            helpfulCount:
+              type: integer
+              minimum: 0
+              maximum: 9
+            featured:
+              type: boolean
+              enum:
+              - false
+        - properties:
+            helpfulCount:
+              type: integer
+              minimum: 10
+            featured:
+              type: boolean
+              enum:
+              - true
     NewExperience:
       type: object
       additionalProperties: false
@@ -2800,13 +2969,32 @@ components:
           minimum: 0
         featured:
           type: boolean
-          description: 未勾选时，界面提交 false。允许不填写联系方式。
+          description: 亲测有效人数达到 10 人时为 true。
         markedByMe:
           type: boolean
-          description: 未勾选时，界面提交 false。允许不填写联系方式。
+          description: 当前学生是否已经对这条经验标记亲测有效。
         alreadyMarked:
           type: boolean
-          description: 未勾选时，界面提交 false。允许不填写联系方式。
+          description: 本次请求前已有本人标记时为 true，重复操作不增加计数。
+      allOf:
+      - oneOf:
+        - properties:
+            helpfulCount:
+              type: integer
+              minimum: 0
+              maximum: 9
+            featured:
+              type: boolean
+              enum:
+              - false
+        - properties:
+            helpfulCount:
+              type: integer
+              minimum: 10
+            featured:
+              type: boolean
+              enum:
+              - true
     NewFeedback:
       type: object
       additionalProperties: false
@@ -2992,7 +3180,7 @@ components:
           maxLength: 1000
         contentHidden:
           type: boolean
-          description: 未勾选时，界面提交 false。允许不填写联系方式。
+          description: 举报目标是否已由管理员隐藏。
         originalBody:
           type: string
           minLength: 1
@@ -3074,6 +3262,25 @@ components:
           type: integer
           minimum: 1
           maximum: 4294967295
+      oneOf:
+      - properties:
+          resolution:
+            type: string
+            enum:
+            - HIDE
+            - KEEP
+            - LINKED
+        required:
+        - actionId
+      - properties:
+          resolution:
+            type: string
+            enum:
+            - CONFIRMED_HIDDEN
+            - UNVERIFIED_HIDDEN
+        not:
+          required:
+          - actionId
     NewReport:
       type: object
       additionalProperties: false

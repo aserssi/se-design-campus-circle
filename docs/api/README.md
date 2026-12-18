@@ -76,6 +76,18 @@
 - 有权限查看申请附言的发起者，在批准前也拿不到联系方式。`getPeerContact` 仅向已获批的双方返回对方已授权且填写的值。`getRecruitment` 和 `searchRecruitments` 永远没有附言和联系方式。
 - 本人举报、管理员核查及作者通知分别使用 `MyReport`、`ReviewFile`、`ActionNotice`。作者仅能收到 `contentId`、`result` 和 `publicReason`。审核人员填写的公开理由不得包含举报者身份、私密说明或原始举报材料。
 
+### 返回状态与字段一致性
+
+| 返回对象 | 字段约束 |
+| --- | --- |
+| `Recruitment`、`Application` | 开放招募必须有空位，已满招募剩余为零。结束记录包含原因和时间。待审批申请省略 `decidedAt`，处理后的申请给出决定时间。 |
+| `HelpProgress` | 没有回复时省略 `lastReplyAt`，有回复时必须提供。已解决的求助允许零回复。 |
+| `Feedback`、`ExperienceDetail` | 待核实反馈没有结论。核实结果须与状态一致。自查与官方核验的类型分别匹配详情标识。 |
+| `VoteResult`、`ExperienceCard`、`ExperienceDetail` | 亲测有效数达到 10 才展示精选，所有入口使用同一规则。 |
+| `ReportResult` | 隐藏、保留、同因关联须返回对应处置编号。异因独立复核只给出本次结论，不复用原处置编号。 |
+
+以上规则写入 [OpenAPI](openapi.yaml) 的响应模型，见[可复现的校验步骤](../design/verification.md#契约与追溯)。需要读取数据库才能判断的规则，如人数与容量的大小关系、当前账号能否访问某条记录，留给服务端和集成测试检查。
+
 ## 模块内部调用
 
 | 应用接口 | 传入 | 成功结果 | 失败时 |
