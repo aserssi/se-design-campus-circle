@@ -1,0 +1,63 @@
+@startuml er-c
+!pragma layout smetana
+hide circle
+hide methods
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 15
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #31546F
+skinparam ArrowFontColor #173F53
+skinparam ArrowFontSize 14
+skinparam classAttributeIconSize 0
+skinparam nodesep 40
+skinparam ranksep 42
+skinparam class {
+  BackgroundColor #F7FAFC
+  HeaderBackgroundColor #E0EFFC
+  BorderColor #3E6479
+  FontColor #133954
+}
+entity "学生\nstudent" as T_student {
+  PK  id
+  --
+  nickname
+  push_enabled
+}
+entity "内容索引\ncontent" as T_content {
+  PK  id
+  --
+  kind
+  created_at
+}
+entity "经验帖\nexperience" as T_experience {
+  PK, FK  id
+  --
+  FK  author_id
+  title
+  term
+  original_url
+}
+entity "标签\ntag" as T_tag {
+  PK  id
+  --
+  kind
+  label
+}
+entity "经验标签\nexperience_tag" as T_experience_tag {
+  PK, FK  experience_id
+  PK, FK  tag_id
+}
+entity "有效标记\nexperience_vote" as T_experience_vote {
+  PK, FK  experience_id
+  PK, FK  student_id
+  --
+  voted_at
+}
+T_content ||--o| T_experience
+T_student ||--o{ T_experience
+T_experience ||--o{ T_experience_tag
+T_tag ||--o{ T_experience_tag
+T_experience ||--o{ T_experience_vote
+T_student ||--o{ T_experience_vote
+@enduml

@@ -1,0 +1,63 @@
+@startuml er-d
+!pragma layout smetana
+hide circle
+hide methods
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 15
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #31546F
+skinparam ArrowFontColor #173F53
+skinparam ArrowFontSize 14
+skinparam classAttributeIconSize 0
+skinparam nodesep 40
+skinparam ranksep 42
+skinparam class {
+  BackgroundColor #F7FAFC
+  HeaderBackgroundColor #E0EFFC
+  BorderColor #3E6479
+  FontColor #133954
+}
+entity "学生\nstudent" as T_student {
+  PK  id
+  --
+  nickname
+  push_enabled
+}
+entity "角色授权\nrole_grant" as T_role_grant {
+  PK, FK  student_id
+  PK  role_code
+}
+entity "内容索引\ncontent" as T_content {
+  PK  id
+  --
+  kind
+  created_at
+}
+entity "举报与结案\nreport" as T_report {
+  PK  id
+  --
+  FK  content_id
+  FK  reporter_id
+  FK  handler_id  (可空)
+  FK  action_id  (可空)
+  reason
+  private_note
+  resolution
+  public_reason
+  closed_at
+}
+entity "内容处置\ncontent_action" as T_content_action {
+  PK  id
+  --
+  FK  content_id
+  action_kind
+  acted_at
+}
+T_content ||--o{ T_content_action
+T_content ||--o{ T_report
+T_student ||--o{ T_report : 提交
+T_student |o--o{ T_report : 处理
+T_content_action |o--o{ T_report
+T_student ||--o{ T_role_grant : 关联
+@enduml

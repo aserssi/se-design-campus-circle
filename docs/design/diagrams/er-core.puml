@@ -1,0 +1,49 @@
+@startuml er-core
+!pragma layout smetana
+hide circle
+hide methods
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 15
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #31546F
+skinparam ArrowFontColor #173F53
+skinparam ArrowFontSize 14
+skinparam classAttributeIconSize 0
+skinparam nodesep 40
+skinparam ranksep 42
+skinparam class {
+  BackgroundColor #F7FAFC
+  HeaderBackgroundColor #E0EFFC
+  BorderColor #3E6479
+  FontColor #133954
+}
+left to right direction
+scale 1.55
+entity "学生\nstudent" as T_student {
+  PK  id
+  --
+  nickname
+}
+entity "结伴招募\nrecruitment" as T_recruitment {
+  PK  id
+  --
+  FK  owner_id
+  capacity
+  deadline
+  ended_at
+}
+entity "结伴申请\napplication" as T_application {
+  PK  id
+  --
+  FK  recruitment_id
+  FK  applicant_id
+  status
+  created_at
+  --
+  UQ  (recruitment_id, applicant_id)
+}
+T_recruitment ||--o{ T_application : 收到
+T_student ||--o{ T_application : 申请
+T_student ||--o{ T_recruitment : 发起
+@enduml
