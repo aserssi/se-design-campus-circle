@@ -82,6 +82,12 @@
 
 [需求分析规约 v1.0](docs/requirements-analysis.md)说明各类的职责、协作关系和关键异常路径。[分析模型](models/README.md)收录类图、状态图、顺序图及 PlantUML 源文件。
 
+## 概要设计
+
+[第 6 课课堂展示](docs/design/briefing.md) · [主讲稿与答疑](docs/design/talk.md) · [概要设计规约](docs/design/README.md)
+
+[系统架构图](docs/design/diagrams/architecture.svg) · [数据库 ER 图](docs/design/database.md) · [API 契约](docs/api/README.md) · [架构决策](docs/adr/0001-layered-monolith.md)
+
 ## 第 3 课前需求交付
 
 | 模块 | 调研与需求文档 | 故事 Issue |

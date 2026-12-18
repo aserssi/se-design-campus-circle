@@ -1,0 +1,38 @@
+@startuml architecture
+!pragma layout smetana
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 16
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam roundcorner 10
+skinparam ArrowColor #305970
+skinparam ArrowFontSize 15
+skinparam ArrowFontColor #24455B
+skinparam rectangle {
+  BorderColor #46728C
+  BackgroundColor #F1F7FC
+  FontColor #143753
+}
+skinparam database {
+  BorderColor #267765
+  BackgroundColor #E3F5EE
+  FontColor #134D40
+}
+skinparam nodesep 42
+skinparam ranksep 25
+rectangle "Vue 3 网页端\n学生页面、版主与管理员工作台" as Web #DFEFFD
+rectangle "Spring Boot 分层单体" as App #FAFCFE {
+  rectangle "接口层　REST 控制器\n读取登录身份、校验字段、按角色组装响应" as Api
+  rectangle "业务层　按用例划分模块\nA 结伴招募　　　　B 互助与招领\nC 经验与核验　　　D 举报与处置\n检查归属与权限、决定状态变化和事务范围" as Biz #E2F5EF
+  rectangle "数据访问层　Repository\n锁定招募、查询、写入业务记录和通知" as Repo
+  rectangle "通知任务与推送适配器\n读取待投递记录、按编号重试" as Worker #FFF4DE
+}
+database "MySQL 8.4 / InnoDB\n业务表、站内通知、待投递记录" as DB
+rectangle "外部推送服务\n按通知编号去重并回执" as Push #FFF4DE
+Web --> Api : HTTPS / JSON
+Api --> Biz : 调用用例
+Biz --> Repo : 进程内调用
+Worker --> Repo : 取任务、写回执
+Repo --> DB : SQL
+Worker --> Push : HTTPS
+@enduml

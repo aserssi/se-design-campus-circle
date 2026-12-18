@@ -1,0 +1,67 @@
+@startuml er-checks
+!pragma layout smetana
+hide circle
+hide methods
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 15
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #31546F
+skinparam ArrowFontColor #173F53
+skinparam ArrowFontSize 14
+skinparam classAttributeIconSize 0
+skinparam nodesep 40
+skinparam ranksep 42
+skinparam class {
+  BackgroundColor #F7FAFC
+  HeaderBackgroundColor #E0EFFC
+  BorderColor #3E6479
+  FontColor #133954
+}
+entity "学生\nstudent" as T_student {
+  PK  id
+  --
+  nickname
+  push_enabled
+}
+entity "经验帖\nexperience" as T_experience {
+  PK  id
+  --
+  FK  author_id
+  title
+  term
+  original_url
+}
+entity "时效核验\nexperience_check" as T_experience_check {
+  PK  id
+  --
+  FK  experience_id
+  FK  reviewer_id
+  kind
+  checked_at
+  official_url
+  document_no
+}
+entity "失效反馈\nfeedback" as T_feedback {
+  PK  id
+  --
+  FK  experience_id
+  FK  reporter_id
+  reason
+  note
+}
+entity "反馈结论\nfeedback_review" as T_feedback_review {
+  PK, FK  feedback_id
+  --
+  FK  reviewer_id
+  result
+  public_basis
+}
+T_student ||--o{ T_experience
+T_experience ||--o{ T_experience_check
+T_student ||--o{ T_experience_check
+T_experience ||--o{ T_feedback
+T_student ||--o{ T_feedback
+T_feedback ||--o| T_feedback_review
+T_student ||--o{ T_feedback_review
+@enduml

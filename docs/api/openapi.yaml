@@ -1,0 +1,3195 @@
+openapi: 3.0.3
+info:
+  title: 校圈 Campus Circle 网页端接口
+  version: 0.1.0
+  description: 第 6 课概要设计评审稿，覆盖 SRS v1.0 的 17 个用例。统一使用 HTTPS，示例均为模拟数据。所有操作要求校圈登录身份。外部推送适配器与进程内接口见同目录 README。
+servers:
+- url: /api/v1
+  description: 相对路径，实际部署域名待定
+tags:
+- name: A 结伴招募
+  description: 发布、申请、审批和站内联系。
+- name: B 互助与招领
+  description: 求助跟进与实物交还。
+- name: C 经验与核验
+  description: 结构化经验、检索、时效判定和读者纠错。
+- name: D 举报与处置
+  description: 私密举报与授权处置。
+- name: 站内通知
+  description: 按当前登录人读取站内通知。
+security:
+- campusLogin: []
+paths:
+  /recruitments:
+    post:
+      tags:
+      - A 结伴招募
+      operationId: createRecruitment
+      summary: 发布结伴招募
+      description: 发起者占一席。缺少主题描述、截止时间非法或目标人数小于 2 时返回 400。
+      x-use-cases:
+      - UC-A01
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRecruitment'
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recruitment'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '500':
+          $ref: '#/components/responses/Error500'
+    get:
+      tags:
+      - A 结伴招募
+      operationId: searchRecruitments
+      summary: 组合筛选招募
+      description: 按校区和分类组合筛选。onlyOpen 为真时仅返回未到期且有空位的开放招募。无结果返回空数组。
+      x-use-cases:
+      - UC-A02
+      parameters:
+      - name: campus
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 40
+      - name: category
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 40
+      - name: onlyOpen
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: true
+      responses:
+        '200':
+          description: 操作成功
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Recruitment'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /recruitments/{recruitmentId}:
+    get:
+      tags:
+      - A 结伴招募
+      operationId: getRecruitment
+      summary: 查看招募详情
+      description: 公开响应不含申请附言或联系方式，结束后显示结束原因及时间。
+      x-use-cases:
+      - UC-A01
+      - UC-A05
+      parameters:
+      - name: recruitmentId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+      responses:
+        '200':
+          description: 操作成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recruitment'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /recruitments/{recruitmentId}/applications:
+    post:
+      tags:
+      - A 结伴招募
+      operationId: applyToRecruitment
+      summary: 提交结伴申请
+      description: 登录人作为申请人，不能申请自己的招募。首次提交与站内通知在同一事务内完成。重复申请不新增通知，已满、已结束或已到期时拒绝。
+      x-use-cases:
+      - UC-A03
+      parameters:
+      - name: recruitmentId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateApplication'
+            example:
+              note: 周三下午可以参加
+              shareContact: false
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationReceipt'
+              example:
+                applicationId: 301
+                recruitmentId: 42
+                status: PENDING
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          description: 业务状态冲突，按 code 区分原因。
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                - traceId
+                properties:
+                  code:
+                    type: string
+                    enum:
+                    - DUPLICATE_APPLICATION
+                    - TEAM_FULL
+                    - RECRUITMENT_ENDED
+                    - RECRUITMENT_EXPIRED
+                  message:
+                    type: string
+                    minLength: 1
+                    pattern: \S
+                  traceId:
+                    type: string
+                    minLength: 1
+                    pattern: \S
+              example:
+                code: TEAM_FULL
+                message: 名额已满
+                traceId: demo-002
+        '500':
+          $ref: '#/components/responses/Error500'
+      x-constraints:
+      - NFR-D05
+    get:
+      tags:
+      - A 结伴招募
+      operationId: listApplications
+      summary: 查看招募的申请队列
+      description: 仅发起者可读。审批前不显示联系方式。其他用户返回 403。
+      x-use-cases:
+      - UC-A03
+      - UC-A04
+      parameters:
+      - name: recruitmentId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - PENDING
+          - APPROVED
+          - FULL
+          - EXPIRED
+          - CLOSED
+      responses:
+        '200':
+          description: 操作成功
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Application'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+      x-constraints:
+      - NFR-D05
+  /me/applications:
+    get:
+      tags:
+      - A 结伴招募
+      operationId: listMyApplications
+      summary: 查询本人申请
+      description: 仅返回登录人提交的记录。满员、到期和主动结束分别显示 FULL、EXPIRED 和 CLOSED。
+      x-use-cases:
+      - UC-A03
+      - UC-A05
+      responses:
+        '200':
+          description: 操作成功
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Application'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /applications/{applicationId}:
+    get:
+      tags:
+      - A 结伴招募
+      operationId: getApplication
+      summary: 读取单条私有申请
+      description: 仅申请人与对应发起者可见，无关用户请求返回 403，不返回附言。
+      x-use-cases:
+      - UC-A03
+      - UC-A04
+      parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+      responses:
+        '200':
+          description: 操作成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /recruitments/{recruitmentId}/applications/{applicationId}/approval:
+    post:
+      tags:
+      - A 结伴招募
+      operationId: approveApplication
+      summary: 批准一条申请
+      description: 仅发起者可操作。先锁定招募，再核对所属申请。最后一席仅允许一次成功，其他待审批申请因满员失效。已批准的申请重试按当前状态返回冲突。
+      x-use-cases:
+      - UC-A04
+      parameters:
+      - name: recruitmentId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+      responses:
+        '200':
+          description: 操作成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Approval'
+              example:
+                applicationId: 301
+                status: APPROVED
+                memberCount: 3
+                capacity: 3
+                recruitmentStatus: FULL
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          description: 业务状态冲突，按 code 区分原因。
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                - traceId
+                properties:
+                  code:
+                    type: string
+                    enum:
+                    - TEAM_FULL
+                    - RECRUITMENT_ENDED
+                    - RECRUITMENT_EXPIRED
+                    - ALREADY_APPROVED
+                  message:
+                    type: string
+                    minLength: 1
+                    pattern: \S
+                  traceId:
+                    type: string
+                    minLength: 1
+                    pattern: \S
+              example:
+                code: TEAM_FULL
+                message: 名额已满
+                traceId: demo-002
+        '500':
+          $ref: '#/components/responses/Error500'
+      x-constraints:
+      - NFR-D05
+  /applications/{applicationId}/contact:
+    get:
+      tags:
+      - A 结伴招募
+      operationId: getPeerContact
+      summary: 读取对方授权信息
+      description: 仅已获准的申请人与对应发起者可用。只返回对方主动授权且填写的值。取消活动后关闭联系入口。
+      x-use-cases:
+      - UC-A04
+      parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+      responses:
+        '200':
+          description: 操作成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PeerContact'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /applications/{applicationId}/messages:
+    post:
+      tags:
+      - A 结伴招募
+      operationId: sendMessage
+      summary: 发送站内消息
+      description: 仅获准申请人和发起者可使用对应会话，无需提供联系方式。
+      x-use-cases:
+      - UC-A03
+      - UC-A04
+      parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewMessage'
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DirectMessage'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+    get:
+      tags:
+      - A 结伴招募
+      operationId: listMessages
+      summary: 查看站内会话
+      description: 只允许会话双方读取。活动未取消时，成队后结束招募保留原会话。
+      x-use-cases:
+      - UC-A04
+      - UC-A05
+      parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+      responses:
+        '200':
+          description: 操作成功
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DirectMessage'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /recruitments/{recruitmentId}/closure:
+    post:
+      tags:
+      - A 结伴招募
+      operationId: closeRecruitment
+      summary: 主动结束招募
+      description: 发起者可在开放或成队时结束招募，并关闭尚未审批的申请。
+      x-use-cases:
+      - UC-A05
+      parameters:
+      - name: recruitmentId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Closure'
+      responses:
+        '200':
+          description: 操作成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recruitment'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          description: 业务状态冲突，按 code 区分原因。
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                - traceId
+                properties:
+                  code:
+                    type: string
+                    enum:
+                    - RECRUITMENT_ENDED
+                    - RECRUITMENT_EXPIRED
+                  message:
+                    type: string
+                    minLength: 1
+                    pattern: \S
+                  traceId:
+                    type: string
+                    minLength: 1
+                    pattern: \S
+              example:
+                code: RECRUITMENT_ENDED
+                message: 当前状态不允许此操作
+                traceId: demo-002
+        '500':
+          $ref: '#/components/responses/Error500'
+  /help-posts:
+    post:
+      tags:
+      - B 互助与招领
+      operationId: createHelp
+      summary: 发布求助
+      description: 所需帮助不得为空。地点和截止时间为选填，初始状态 WAITING，回复数为 0。
+      x-use-cases:
+      - UC-B01
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewHelp'
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpPost'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '500':
+          $ref: '#/components/responses/Error500'
+    get:
+      tags:
+      - B 互助与招领
+      operationId: listHelp
+      summary: 浏览公开求助
+      description: 不展示已隐藏的求助。
+      x-use-cases:
+      - UC-B01
+      - UC-B02
+      responses:
+        '200':
+          description: 操作成功
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/HelpProgress'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /help-posts/{postId}:
+    get:
+      tags:
+      - B 互助与招领
+      operationId: getHelp
+      summary: 查看求助详情与进展
+      description: 返回可见回复及提交时间。已解决时返回说明和确认时间。隐藏的回复不返回正文。
+      x-use-cases:
+      - UC-B01
+      - UC-B02
+      - UC-B03
+      - UC-B04
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+      responses:
+        '200':
+          description: 操作成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpPost'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /help-posts/{postId}/replies:
+    post:
+      tags:
+      - B 互助与招领
+      operationId: replyToHelp
+      summary: 回应或在原帖补充
+      description: 首条非空回复使待回应帖子进入 RESPONDED。不得用回复覆盖解决状态。
+      x-use-cases:
+      - UC-B02
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewReply'
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpReply'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /me/help-posts:
+    get:
+      tags:
+      - B 互助与招领
+      operationId: listMyHelp
+      summary: 查看本人求助进展
+      description: 先查解决记录，再按回复数区分待回应与已有回应。有回复时给出最新回复时间。
+      x-use-cases:
+      - UC-B03
+      responses:
+        '200':
+          description: 操作成功
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/HelpProgress'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /help-posts/{postId}/resolution:
+    post:
+      tags:
+      - B 互助与招领
+      operationId: resolveHelp
+      summary: 确认求助解决
+      description: 只允许发起者操作。零回复也可解决，其他人尝试时返回 403。
+      x-use-cases:
+      - UC-B04
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResolveHelp'
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Resolution'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          description: 业务状态冲突，按 code 区分原因。
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                - traceId
+                properties:
+                  code:
+                    type: string
+                    enum:
+                    - ALREADY_RESOLVED
+                  message:
+                    type: string
+                    minLength: 1
+                    pattern: \S
+                  traceId:
+                    type: string
+                    minLength: 1
+                    pattern: \S
+              example:
+                code: ALREADY_RESOLVED
+                message: 当前状态不允许此操作
+                traceId: demo-002
+        '500':
+          $ref: '#/components/responses/Error500'
+  /found-posts:
+    post:
+      tags:
+      - B 互助与招领
+      operationId: createFound
+      summary: 发布招领
+      description: 仅接收公开线索与领取途径。核对特征、证件号码和个人联系方式均无专用录入字段。
+      x-use-cases:
+      - UC-B05
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewFound'
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FoundPost'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '500':
+          $ref: '#/components/responses/Error500'
+    get:
+      tags:
+      - B 互助与招领
+      operationId: listFound
+      summary: 浏览招领列表
+      description: 同时列出待认领与已领取状态。
+      x-use-cases:
+      - UC-B05
+      responses:
+        '200':
+          description: 操作成功
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FoundPost'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /found-posts/{postId}:
+    get:
+      tags:
+      - B 互助与招领
+      operationId: getFound
+      summary: 查看招领详情
+      description: 返回公开线索。领取完成后返回确认时间。
+      x-use-cases:
+      - UC-B05
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+      responses:
+        '200':
+          description: 操作成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FoundPost'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /found-posts/{postId}/claim:
+    post:
+      tags:
+      - B 互助与招领
+      operationId: confirmClaim
+      summary: 确认已交还
+      description: 由原发布者确认实际交还。代为确认返回 403，不写入确认时间。
+      x-use-cases:
+      - UC-B05
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+      responses:
+        '200':
+          description: 操作成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FoundPost'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          description: 业务状态冲突，按 code 区分原因。
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                - traceId
+                properties:
+                  code:
+                    type: string
+                    enum:
+                    - ALREADY_CLAIMED
+                  message:
+                    type: string
+                    minLength: 1
+                    pattern: \S
+                  traceId:
+                    type: string
+                    minLength: 1
+                    pattern: \S
+              example:
+                code: ALREADY_CLAIMED
+                message: 当前状态不允许此操作
+                traceId: demo-002
+        '500':
+          $ref: '#/components/responses/Error500'
+  /experiences:
+    post:
+      tags:
+      - C 经验与核验
+      operationId: publishExperience
+      summary: 发布结构化经验
+      description: 写入正文、适用学期和分类标签，原帖链接可选。课程、院系、类型各对应一个标签。
+      x-use-cases:
+      - UC-C01
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewExperience'
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExperienceCard'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+    get:
+      tags:
+      - C 经验与核验
+      operationId: searchExperiences
+      summary: 组合检索经验
+      description: 课程、院系、类型及关键词按交集筛选。首屏 10 条，命中词由界面高亮。空结果返回 200 和空 items。时效排序依次为官方核验、作者自查、常态、预警、已失效，再按发布时间降序。有用度同票时按发布时间降序，各组时间相同时按编号降序。
+      x-use-cases:
+      - UC-C02
+      - UC-C04
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 100
+      - name: course
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 80
+      - name: department
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 80
+      - name: experienceType
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 80
+      - name: sort
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - RECENT
+          - HELPFUL
+          - FRESHNESS
+          default: RECENT
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      responses:
+        '200':
+          description: 操作成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResults'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '500':
+          $ref: '#/components/responses/Error500'
+      x-constraints:
+      - NFR-D03
+  /experiences/{experienceId}:
+    get:
+      tags:
+      - C 经验与核验
+      operationId: getExperience
+      summary: 展示经验与当前时效
+      description: 按确认失效、有效官方核验、有效作者自查、过期预警、常态依次判定。只有更晚的有效官方核验才能解除已确认的失效提示。只有 SELF 或 OFFICIAL 返回当前 verification。
+      x-use-cases:
+      - UC-C03
+      - UC-C05
+      parameters:
+      - name: experienceId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+      responses:
+        '200':
+          description: 操作成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExperienceDetail'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /experiences/{experienceId}/self-checks:
+    post:
+      tags:
+      - C 经验与核验
+      operationId: selfCheck
+      summary: 原作者自查
+      description: 原作者自查有效 90 天，不能覆盖已确认失效的提示。
+      x-use-cases:
+      - UC-C03
+      parameters:
+      - name: experienceId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Verification'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /experiences/{experienceId}/official-checks:
+    post:
+      tags:
+      - C 经验与核验
+      operationId: officialCheck
+      summary: 官方核验
+      description: 需要 EXPERIENCE_REVIEW 权限及公告链接或文件编号，官方核验有效 180 天。
+      x-use-cases:
+      - UC-C03
+      parameters:
+      - name: experienceId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OfficialCheck'
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Verification'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /experiences/{experienceId}/votes:
+    post:
+      tags:
+      - C 经验与核验
+      operationId: markHelpful
+      summary: 标记亲测有效
+      description: 同一人重复点击返回 200 和 alreadyMarked=true，计数不变。累计达到 10 人展示精选。
+      x-use-cases:
+      - UC-C04
+      parameters:
+      - name: experienceId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+      responses:
+        '200':
+          description: 操作成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoteResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /experiences/{experienceId}/feedback:
+    post:
+      tags:
+      - C 经验与核验
+      operationId: submitFeedback
+      summary: 提交失效反馈
+      description: 记录 50 字以内的说明并通知作者，尚未核实的反馈不改变时效。
+      x-use-cases:
+      - UC-C05
+      parameters:
+      - name: experienceId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewFeedback'
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Feedback'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /feedback/{feedbackId}/review:
+    post:
+      tags:
+      - C 经验与核验
+      operationId: reviewFeedback
+      summary: 核实反馈
+      description: 需要 EXPERIENCE_REVIEW 权限和公开依据。证据不足记为 UNVERIFIED，原提示不变。
+      x-use-cases:
+      - UC-C05
+      parameters:
+      - name: feedbackId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewFeedback'
+      responses:
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedbackDecision'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          description: 业务状态冲突，按 code 区分原因。
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                - traceId
+                properties:
+                  code:
+                    type: string
+                    enum:
+                    - FEEDBACK_CLOSED
+                  message:
+                    type: string
+                    minLength: 1
+                    pattern: \S
+                  traceId:
+                    type: string
+                    minLength: 1
+                    pattern: \S
+              example:
+                code: FEEDBACK_CLOSED
+                message: 当前状态不允许此操作
+                traceId: demo-002
+        '500':
+          $ref: '#/components/responses/Error500'
+  /reports:
+    post:
+      tags:
+      - D 举报与处置
+      operationId: createReport
+      summary: 私下举报可见内容
+      description: 同一人对同一内容的未结案举报复用原编号。不同举报者分别受理，不公开留言。
+      x-use-cases:
+      - UC-D01
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewReport'
+      responses:
+        '200':
+          description: 已有本人未结案的举报，返回原编号。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportReceipt'
+        '201':
+          description: 已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportReceipt'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+      x-constraints:
+      - NFR-D04
+  /me/reports:
+    get:
+      tags:
+      - D 举报与处置
+      operationId: listMyReports
+      summary: 查看我的举报
+      description: 按登录人过滤，不受原内容可见性影响。
+      x-use-cases:
+      - UC-D01
+      responses:
+        '200':
+          description: 操作成功
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MyReport'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '500':
+          $ref: '#/components/responses/Error500'
+      x-constraints:
+      - NFR-D04
+  /me/reports/{reportId}:
+    get:
+      tags:
+      - D 举报与处置
+      operationId: getMyReport
+      summary: 按本人受理编号查看结果
+      description: 他人的编号返回 403，无私有字段。原帖被隐藏后仍能查看自己的结论。
+      x-use-cases:
+      - UC-D01
+      parameters:
+      - name: reportId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+      responses:
+        '200':
+          description: 操作成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyReport'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+      x-constraints:
+      - NFR-D04
+  /moderation/reports:
+    get:
+      tags:
+      - D 举报与处置
+      operationId: reviewQueue
+      summary: 待处理举报队列
+      description: 仅 REPORT_HANDLE 角色可读，排除已结案记录。
+      x-use-cases:
+      - UC-D02
+      responses:
+        '200':
+          description: 操作成功
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/QueueItem'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '500':
+          $ref: '#/components/responses/Error500'
+      x-constraints:
+      - NFR-D04
+  /moderation/reports/{reportId}:
+    get:
+      tags:
+      - D 举报与处置
+      operationId: getReviewFile
+      summary: 核对举报及原内容
+      description: 授权处理人员可读取权限范围内的原内容及已有处置。保留举报人隔离，禁止向作者转发原始资料。
+      x-use-cases:
+      - UC-D02
+      parameters:
+      - name: reportId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+      responses:
+        '200':
+          description: 操作成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewFile'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+      x-constraints:
+      - NFR-D04
+  /moderation/reports/{reportId}/closure:
+    post:
+      tags:
+      - D 举报与处置
+      operationId: closeReport
+      summary: 逐条结案
+      description: 需 REPORT_HANDLE 权限和非空公开理由。可见内容选择 HIDE 或 KEEP。已隐藏同因选择 LINKED，由服务端查出原处置。异因独立复核，选择 CONFIRMED_HIDDEN 或 UNVERIFIED_HIDDEN。
+      x-use-cases:
+      - UC-D02
+      parameters:
+      - name: reportId
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CloseReport'
+      responses:
+        '200':
+          description: 操作成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          description: 业务状态冲突，按 code 区分原因。
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - code
+                - message
+                - traceId
+                properties:
+                  code:
+                    type: string
+                    enum:
+                    - REPORT_CLOSED
+                    - ACTION_CONFLICT
+                  message:
+                    type: string
+                    minLength: 1
+                    pattern: \S
+                  traceId:
+                    type: string
+                    minLength: 1
+                    pattern: \S
+              example:
+                code: REPORT_CLOSED
+                message: 当前状态不允许此操作
+                traceId: demo-002
+        '500':
+          $ref: '#/components/responses/Error500'
+      x-constraints:
+      - NFR-D04
+  /me/notices:
+    get:
+      tags:
+      - 站内通知
+      operationId: listNotices
+      summary: 查看本人站内通知
+      description: 按归属查收。内容作者的处置通知只有目标、处理结果与可公开理由，隐藏操作只通知一次。
+      x-use-cases:
+      - UC-A03
+      - UC-A04
+      - UC-C05
+      - UC-D02
+      responses:
+        '200':
+          description: 操作成功
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  oneOf:
+                  - $ref: '#/components/schemas/ApplicationNotice'
+                  - $ref: '#/components/schemas/FeedbackNotice'
+                  - $ref: '#/components/schemas/ActionNotice'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '500':
+          $ref: '#/components/responses/Error500'
+      x-constraints:
+      - NFR-D05
+      - NFR-D04
+components:
+  securitySchemes:
+    campusLogin:
+      type: http
+      scheme: bearer
+      description: 校圈登录凭证。账号和角色由服务端解析，客户端不传操作人编号。
+  responses:
+    Error400:
+      description: 请求参数缺失、格式错误或未通过业务字段校验
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error400'
+          example:
+            code: INVALID_REQUEST
+            message: 请求参数缺失、格式错误或未通过业务字段校验
+            traceId: demo-001
+    Error401:
+      description: 请先登录
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error401'
+          example:
+            code: UNAUTHENTICATED
+            message: 请先登录
+            traceId: demo-001
+    Error403:
+      description: 无权执行该操作
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error403'
+          example:
+            code: FORBIDDEN
+            message: 无权执行该操作
+            traceId: demo-001
+    Error404:
+      description: 目标不存在或内容不可见
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error404'
+          example:
+            code: NOT_FOUND
+            message: 目标不存在或内容不可见
+            traceId: demo-001
+    Error500:
+      description: 处理失败，请凭追踪号查询
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error500'
+          example:
+            code: INTERNAL_ERROR
+            message: 处理失败，请凭追踪号查询
+            traceId: demo-001
+  schemas:
+    Error400:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      - traceId
+      properties:
+        code:
+          type: string
+          enum:
+          - INVALID_REQUEST
+        message:
+          type: string
+          minLength: 1
+          pattern: \S
+        traceId:
+          type: string
+          minLength: 1
+          pattern: \S
+    Error401:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      - traceId
+      properties:
+        code:
+          type: string
+          enum:
+          - UNAUTHENTICATED
+        message:
+          type: string
+          minLength: 1
+          pattern: \S
+        traceId:
+          type: string
+          minLength: 1
+          pattern: \S
+    Error403:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      - traceId
+      properties:
+        code:
+          type: string
+          enum:
+          - FORBIDDEN
+        message:
+          type: string
+          minLength: 1
+          pattern: \S
+        traceId:
+          type: string
+          minLength: 1
+          pattern: \S
+    Error404:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      - traceId
+      properties:
+        code:
+          type: string
+          enum:
+          - NOT_FOUND
+        message:
+          type: string
+          minLength: 1
+          pattern: \S
+        traceId:
+          type: string
+          minLength: 1
+          pattern: \S
+    Error500:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      - traceId
+      properties:
+        code:
+          type: string
+          enum:
+          - INTERNAL_ERROR
+        message:
+          type: string
+          minLength: 1
+          pattern: \S
+        traceId:
+          type: string
+          minLength: 1
+          pattern: \S
+    CreateRecruitment:
+      type: object
+      additionalProperties: false
+      required:
+      - category
+      - title
+      - description
+      - campus
+      - capacity
+      - shareContact
+      properties:
+        category:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 40
+        title:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 120
+        description:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 65535
+          description: 按 UTF-8 编码后不超过 65,535 字节
+        campus:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 40
+        capacity:
+          type: integer
+          minimum: 2
+          maximum: 65535
+        deadline:
+          type: string
+          format: date-time
+          description: 省略时取上海时区当前日期加 7 天的 23:59。须为未来时间。
+        shareContact:
+          type: boolean
+          description: 未勾选时，界面提交 false。允许不填写联系方式。
+        contact:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 100
+          writeOnly: true
+          description: 本人自愿填写。未授权时不保存，留空也可申请。
+    Recruitment:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - ownerNickname
+      - category
+      - title
+      - description
+      - campus
+      - capacity
+      - deadline
+      - status
+      - memberCount
+      - remaining
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+        ownerNickname:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 64
+        category:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 40
+        title:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 120
+        description:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 65535
+          description: 按 UTF-8 编码后不超过 65,535 字节
+        campus:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 40
+        capacity:
+          type: integer
+          minimum: 2
+          maximum: 65535
+        deadline:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - OPEN
+          - FULL
+          - ENDED
+        memberCount:
+          type: integer
+          minimum: 1
+        remaining:
+          type: integer
+          minimum: 0
+        endReason:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 240
+        endedAt:
+          type: string
+          format: date-time
+    CreateApplication:
+      type: object
+      additionalProperties: false
+      required:
+      - shareContact
+      properties:
+        note:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 300
+        shareContact:
+          type: boolean
+          description: 未勾选时，界面提交 false。允许不填写联系方式。
+        contact:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 100
+          writeOnly: true
+          description: 本人自愿填写。未授权时不保存，留空也可申请。
+    ApplicationReceipt:
+      type: object
+      additionalProperties: false
+      required:
+      - applicationId
+      - recruitmentId
+      - status
+      properties:
+        applicationId:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+        recruitmentId:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+        status:
+          type: string
+          enum:
+          - PENDING
+    Application:
+      type: object
+      additionalProperties: false
+      required:
+      - applicationId
+      - recruitmentId
+      - applicantNickname
+      - status
+      - createdAt
+      properties:
+        applicationId:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+        recruitmentId:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+        applicantNickname:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 64
+        status:
+          type: string
+          enum:
+          - PENDING
+          - APPROVED
+          - FULL
+          - EXPIRED
+          - CLOSED
+        note:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 300
+        createdAt:
+          type: string
+          format: date-time
+        decidedAt:
+          type: string
+          format: date-time
+    Approval:
+      type: object
+      additionalProperties: false
+      required:
+      - applicationId
+      - status
+      - memberCount
+      - capacity
+      - recruitmentStatus
+      properties:
+        applicationId:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+        status:
+          type: string
+          enum:
+          - APPROVED
+        memberCount:
+          type: integer
+          minimum: 2
+        capacity:
+          type: integer
+          minimum: 2
+          maximum: 65535
+        recruitmentStatus:
+          type: string
+          enum:
+          - OPEN
+          - FULL
+    PeerContact:
+      type: object
+      additionalProperties: false
+      required:
+      - inAppAvailable
+      properties:
+        inAppAvailable:
+          type: boolean
+          description: 未勾选时，界面提交 false。允许不填写联系方式。
+        contact:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 100
+    DirectMessage:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - body
+      - fromMe
+      - sentAt
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+        body:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 2000
+        fromMe:
+          type: boolean
+          description: 未勾选时，界面提交 false。允许不填写联系方式。
+        sentAt:
+          type: string
+          format: date-time
+    NewMessage:
+      type: object
+      additionalProperties: false
+      required:
+      - body
+      properties:
+        body:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 2000
+    Closure:
+      type: object
+      additionalProperties: false
+      required:
+      - reason
+      - cancelled
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 240
+        cancelled:
+          type: boolean
+          description: 未勾选时，界面提交 false。允许不填写联系方式。
+    HelpProgress:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - title
+      - status
+      - replyCount
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+        title:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 120
+        status:
+          type: string
+          enum:
+          - WAITING
+          - RESPONDED
+          - RESOLVED
+        replyCount:
+          type: integer
+          minimum: 0
+        lastReplyAt:
+          type: string
+          format: date-time
+      oneOf:
+      - properties:
+          status:
+            type: string
+            enum:
+            - WAITING
+          replyCount:
+            type: integer
+            minimum: 0
+            maximum: 0
+      - properties:
+          status:
+            type: string
+            enum:
+            - RESPONDED
+          replyCount:
+            type: integer
+            minimum: 1
+      - properties:
+          status:
+            type: string
+            enum:
+            - RESOLVED
+    HelpReply:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - authorNickname
+      - body
+      - createdAt
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+        authorNickname:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 64
+        body:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 65535
+          description: 按 UTF-8 编码后不超过 65,535 字节
+        createdAt:
+          type: string
+          format: date-time
+    Resolution:
+      type: object
+      additionalProperties: false
+      required:
+      - explanation
+      - confirmedAt
+      properties:
+        explanation:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 1000
+        confirmedAt:
+          type: string
+          format: date-time
+    HelpPost:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - authorNickname
+      - category
+      - title
+      - background
+      - needed
+      - status
+      - replyCount
+      - replies
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+        authorNickname:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 64
+        category:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 40
+        title:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 120
+        background:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 65535
+          description: 按 UTF-8 编码后不超过 65,535 字节
+        needed:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 65535
+          description: 按 UTF-8 编码后不超过 65,535 字节
+        meetingPlace:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 120
+        deadline:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - WAITING
+          - RESPONDED
+          - RESOLVED
+        replyCount:
+          type: integer
+          minimum: 0
+        replies:
+          type: array
+          items:
+            $ref: '#/components/schemas/HelpReply'
+        resolution:
+          $ref: '#/components/schemas/Resolution'
+      oneOf:
+      - properties:
+          status:
+            type: string
+            enum:
+            - WAITING
+          replyCount:
+            type: integer
+            minimum: 0
+            maximum: 0
+        not:
+          required:
+          - resolution
+      - properties:
+          status:
+            type: string
+            enum:
+            - RESPONDED
+          replyCount:
+            type: integer
+            minimum: 1
+        not:
+          required:
+          - resolution
+      - properties:
+          status:
+            type: string
+            enum:
+            - RESOLVED
+        required:
+        - resolution
+    NewHelp:
+      type: object
+      additionalProperties: false
+      required:
+      - category
+      - title
+      - background
+      - needed
+      properties:
+        category:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 40
+        title:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 120
+        background:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 65535
+          description: 按 UTF-8 编码后不超过 65,535 字节
+        needed:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 65535
+          description: 按 UTF-8 编码后不超过 65,535 字节
+        meetingPlace:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 120
+        deadline:
+          type: string
+          format: date-time
+    NewReply:
+      type: object
+      additionalProperties: false
+      required:
+      - body
+      properties:
+        body:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 65535
+          description: 按 UTF-8 编码后不超过 65,535 字节
+    ResolveHelp:
+      type: object
+      additionalProperties: false
+      required:
+      - explanation
+      properties:
+        explanation:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 1000
+    FoundPost:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - itemCategory
+      - campus
+      - approximatePlace
+      - foundOn
+      - pickupMethod
+      - status
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+        itemCategory:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 60
+        campus:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 40
+        approximatePlace:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 120
+        foundOn:
+          type: string
+          format: date
+        pickupMethod:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 240
+        status:
+          type: string
+          enum:
+          - UNCLAIMED
+          - CLAIMED
+        claimedAt:
+          type: string
+          format: date-time
+      oneOf:
+      - properties:
+          status:
+            type: string
+            enum:
+            - UNCLAIMED
+        not:
+          required:
+          - claimedAt
+      - properties:
+          status:
+            type: string
+            enum:
+            - CLAIMED
+        required:
+        - claimedAt
+    NewFound:
+      type: object
+      additionalProperties: false
+      required:
+      - itemCategory
+      - campus
+      - approximatePlace
+      - foundOn
+      - pickupMethod
+      properties:
+        itemCategory:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 60
+        campus:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 40
+        approximatePlace:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 120
+        foundOn:
+          type: string
+          format: date
+        pickupMethod:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 240
+    ExperienceCard:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - title
+      - authorNickname
+      - term
+      - publishedAt
+      - course
+      - department
+      - experienceType
+      - helpfulCount
+      - featured
+      - markedByMe
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+        title:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 120
+        authorNickname:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 64
+        term:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 40
+        publishedAt:
+          type: string
+          format: date-time
+        course:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 80
+        department:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 80
+        experienceType:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 80
+        helpfulCount:
+          type: integer
+          minimum: 0
+        featured:
+          type: boolean
+          description: 未勾选时，界面提交 false。允许不填写联系方式。
+        markedByMe:
+          type: boolean
+          description: 未勾选时，界面提交 false。允许不填写联系方式。
+    SearchResults:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - matchedKeywords
+      - page
+      - pageSize
+      - hasNext
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExperienceCard'
+        matchedKeywords:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            pattern: \S
+            maxLength: 100
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 10
+          maximum: 10
+        hasNext:
+          type: boolean
+          description: 未勾选时，界面提交 false。允许不填写联系方式。
+    Verification:
+      type: object
+      additionalProperties: false
+      required:
+      - kind
+      - checkedAt
+      - validUntil
+      properties:
+        kind:
+          type: string
+          enum:
+          - SELF
+          - OFFICIAL
+        checkedAt:
+          type: string
+          format: date-time
+        validUntil:
+          type: string
+          format: date-time
+        officialUrl:
+          type: string
+          format: uri
+          pattern: ^https?://
+          maxLength: 2048
+        documentNo:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 100
+      oneOf:
+      - properties:
+          kind:
+            type: string
+            enum:
+            - OFFICIAL
+        anyOf:
+        - required:
+          - officialUrl
+        - required:
+          - documentNo
+      - properties:
+          kind:
+            type: string
+            enum:
+            - SELF
+        not:
+          anyOf:
+          - required:
+            - officialUrl
+          - required:
+            - documentNo
+    FeedbackDecision:
+      type: object
+      additionalProperties: false
+      required:
+      - result
+      - publicBasis
+      - reviewedAt
+      properties:
+        result:
+          type: string
+          enum:
+          - INVALID
+          - UNVERIFIED
+        publicBasis:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 500
+        reviewedAt:
+          type: string
+          format: date-time
+    Feedback:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - reason
+      - note
+      - nickname
+      - submittedAt
+      - status
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+        reason:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 100
+        note:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 50
+        nickname:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 64
+        submittedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - PENDING
+          - INVALID
+          - UNVERIFIED
+        review:
+          $ref: '#/components/schemas/FeedbackDecision'
+    ExperienceDetail:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - title
+      - authorNickname
+      - term
+      - publishedAt
+      - course
+      - department
+      - experienceType
+      - helpfulCount
+      - featured
+      - markedByMe
+      - body
+      - freshness
+      - feedback
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+        title:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 120
+        authorNickname:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 64
+        term:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 40
+        publishedAt:
+          type: string
+          format: date-time
+        course:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 80
+        department:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 80
+        experienceType:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 80
+        helpfulCount:
+          type: integer
+          minimum: 0
+        featured:
+          type: boolean
+          description: 未勾选时，界面提交 false。允许不填写联系方式。
+        markedByMe:
+          type: boolean
+          description: 未勾选时，界面提交 false。允许不填写联系方式。
+        body:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 65535
+          description: 按 UTF-8 编码后不超过 65,535 字节
+        originalUrl:
+          type: string
+          format: uri
+          pattern: ^https?://
+          maxLength: 2048
+        freshness:
+          type: string
+          enum:
+          - INVALID
+          - OFFICIAL
+          - SELF
+          - WARNING
+          - NORMAL
+        verification:
+          $ref: '#/components/schemas/Verification'
+        feedback:
+          type: array
+          items:
+            $ref: '#/components/schemas/Feedback'
+      oneOf:
+      - properties:
+          freshness:
+            type: string
+            enum:
+            - SELF
+            - OFFICIAL
+        required:
+        - verification
+      - properties:
+          freshness:
+            type: string
+            enum:
+            - NORMAL
+            - INVALID
+            - WARNING
+        not:
+          required:
+          - verification
+    NewExperience:
+      type: object
+      additionalProperties: false
+      required:
+      - title
+      - body
+      - term
+      - course
+      - department
+      - experienceType
+      properties:
+        title:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 120
+        body:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 65535
+          description: 按 UTF-8 编码后不超过 65,535 字节
+        term:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 40
+        course:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 80
+        department:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 80
+        experienceType:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 80
+        originalUrl:
+          type: string
+          format: uri
+          pattern: ^https?://
+          maxLength: 2048
+    OfficialCheck:
+      type: object
+      additionalProperties: false
+      properties:
+        officialUrl:
+          type: string
+          format: uri
+          pattern: ^https?://
+          maxLength: 2048
+        documentNo:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 100
+      anyOf:
+      - required:
+        - officialUrl
+      - required:
+        - documentNo
+    VoteResult:
+      type: object
+      additionalProperties: false
+      required:
+      - helpfulCount
+      - featured
+      - markedByMe
+      - alreadyMarked
+      properties:
+        helpfulCount:
+          type: integer
+          minimum: 0
+        featured:
+          type: boolean
+          description: 未勾选时，界面提交 false。允许不填写联系方式。
+        markedByMe:
+          type: boolean
+          description: 未勾选时，界面提交 false。允许不填写联系方式。
+        alreadyMarked:
+          type: boolean
+          description: 未勾选时，界面提交 false。允许不填写联系方式。
+    NewFeedback:
+      type: object
+      additionalProperties: false
+      required:
+      - reason
+      - note
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 100
+        note:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 50
+    ReviewFeedback:
+      type: object
+      additionalProperties: false
+      required:
+      - result
+      - publicBasis
+      properties:
+        result:
+          type: string
+          enum:
+          - INVALID
+          - UNVERIFIED
+        publicBasis:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 500
+    MyReport:
+      type: object
+      additionalProperties: false
+      required:
+      - reportId
+      - contentId
+      - status
+      - submittedAt
+      - reason
+      properties:
+        reportId:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+        contentId:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+        status:
+          type: string
+          enum:
+          - PENDING
+          - CLOSED
+        submittedAt:
+          type: string
+          format: date-time
+        resolution:
+          type: string
+          enum:
+          - HIDE
+          - KEEP
+          - LINKED
+          - CONFIRMED_HIDDEN
+          - UNVERIFIED_HIDDEN
+        publicReason:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 500
+        closedAt:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 120
+        privateNote:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 1000
+      oneOf:
+      - properties:
+          status:
+            type: string
+            enum:
+            - PENDING
+        not:
+          anyOf:
+          - required:
+            - resolution
+          - required:
+            - publicReason
+          - required:
+            - closedAt
+      - properties:
+          status:
+            type: string
+            enum:
+            - CLOSED
+        required:
+        - resolution
+        - publicReason
+        - closedAt
+    ReportReceipt:
+      type: object
+      additionalProperties: false
+      required:
+      - reportId
+      - status
+      properties:
+        reportId:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+        status:
+          type: string
+          enum:
+          - PENDING
+    ReviewFile:
+      type: object
+      additionalProperties: false
+      required:
+      - reportId
+      - contentId
+      - status
+      - submittedAt
+      - reporterId
+      - reason
+      - contentHidden
+      - originalBody
+      properties:
+        reportId:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+        contentId:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+        status:
+          type: string
+          enum:
+          - PENDING
+          - CLOSED
+        submittedAt:
+          type: string
+          format: date-time
+        resolution:
+          type: string
+          enum:
+          - HIDE
+          - KEEP
+          - LINKED
+          - CONFIRMED_HIDDEN
+          - UNVERIFIED_HIDDEN
+        publicReason:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 500
+        closedAt:
+          type: string
+          format: date-time
+        reporterId:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+        reason:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 120
+        privateNote:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 1000
+        contentHidden:
+          type: boolean
+          description: 未勾选时，界面提交 false。允许不填写联系方式。
+        originalBody:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 65535
+          description: 按 UTF-8 编码后不超过 65,535 字节
+        priorActionId:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+        priorPublicReason:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 500
+      oneOf:
+      - properties:
+          status:
+            type: string
+            enum:
+            - PENDING
+        not:
+          anyOf:
+          - required:
+            - resolution
+          - required:
+            - publicReason
+          - required:
+            - closedAt
+      - properties:
+          status:
+            type: string
+            enum:
+            - CLOSED
+        required:
+        - resolution
+        - publicReason
+        - closedAt
+    ReportResult:
+      type: object
+      additionalProperties: false
+      required:
+      - reportId
+      - status
+      - resolution
+      - publicReason
+      - closedAt
+      - handlerId
+      properties:
+        reportId:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+        status:
+          type: string
+          enum:
+          - CLOSED
+        resolution:
+          type: string
+          enum:
+          - HIDE
+          - KEEP
+          - LINKED
+          - CONFIRMED_HIDDEN
+          - UNVERIFIED_HIDDEN
+        publicReason:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 500
+        closedAt:
+          type: string
+          format: date-time
+        handlerId:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+        actionId:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+    NewReport:
+      type: object
+      additionalProperties: false
+      required:
+      - contentId
+      - reason
+      properties:
+        contentId:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+        reason:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 120
+        privateNote:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 1000
+    QueueItem:
+      type: object
+      additionalProperties: false
+      required:
+      - reportId
+      - contentId
+      - submittedAt
+      properties:
+        reportId:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+        contentId:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+        submittedAt:
+          type: string
+          format: date-time
+    CloseReport:
+      type: object
+      additionalProperties: false
+      required:
+      - resolution
+      - publicReason
+      properties:
+        resolution:
+          type: string
+          enum:
+          - HIDE
+          - KEEP
+          - LINKED
+          - CONFIRMED_HIDDEN
+          - UNVERIFIED_HIDDEN
+        publicReason:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 500
+    ApplicationNotice:
+      type: object
+      additionalProperties: false
+      required:
+      - applicationId
+      - recruitmentId
+      - createdAt
+      properties:
+        applicationId:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+        recruitmentId:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+        createdAt:
+          type: string
+          format: date-time
+    FeedbackNotice:
+      type: object
+      additionalProperties: false
+      required:
+      - feedbackId
+      - experienceId
+      - createdAt
+      properties:
+        feedbackId:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+        experienceId:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+        createdAt:
+          type: string
+          format: date-time
+    ActionNotice:
+      type: object
+      additionalProperties: false
+      required:
+      - contentId
+      - result
+      - publicReason
+      properties:
+        contentId:
+          type: integer
+          minimum: 1
+          maximum: 4294967295
+        result:
+          type: string
+          enum:
+          - HIDE
+        publicReason:
+          type: string
+          minLength: 1
+          pattern: \S
+          maxLength: 500
