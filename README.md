@@ -76,11 +76,11 @@
 
 ## 需求规格
 
-[软件需求规格说明书 v1.0](docs/srs.md) · [用例图](docs/srs-use-cases.svg) · [需求追溯矩阵](docs/requirements-traceability.md)
+[软件需求规格说明书 v1.0](docs/srs.md) · [用例图](docs/srs-use-cases.svg) · [需求追溯矩阵 v1](docs/requirements-traceability.md)
 
 如需调整需求，请提交[需求变更 Issue](https://github.com/aserssi/se-design-campus-circle/issues/new?template=requirement-change.md)，确认后走 PR。
 
-[分析模型](models/README.md)收录类图、状态图、顺序图及 PlantUML 源文件。
+[需求分析规约 v1.0](docs/requirements-analysis.md)说明各类的职责、协作关系和关键异常路径。[分析模型](models/README.md)收录类图、状态图、顺序图及 PlantUML 源文件。
 
 ## 第 3 课前需求交付
 

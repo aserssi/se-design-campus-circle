@@ -1,6 +1,6 @@
 # 校圈分析模型
 
-模型依据 [SRS v1.0](../docs/srs.md) 的 17 个功能用例和 3 项非功能需求。可从[追溯矩阵](../docs/requirements-traceability.md)按需求编号查到具体类、状态或交互。
+模型依据 [SRS v1.0](../docs/srs.md) 的 17 个功能用例和 3 项非功能需求。从[需求分析规约 v1.0](../docs/requirements-analysis.md)按类名反查职责和需求，或从[追溯矩阵 v1](../docs/requirements-traceability.md)按需求编号查到具体类、状态或交互。
 
 | 模块 | 类图 | 状态图 | 顺序图 |
 | --- | --- | --- | --- |
@@ -56,6 +56,6 @@
 
 - 状态图标出触发事件、条件和状态结果。顺序图按用例独立展示主流程和对应的异常分支。
 - NFR-D03 和 NFR-D05 的指标沿用 SRS 的候选验收口径。授权委派、资料留存和推送服务选型仍按 [D 组核实记录](../docs/07-community-management-and-quality.md#核实记录)跟进。
-- [第 4 课组间互查记录](peer-review.md)用于回填实际意见及处理结果。
+- [第 4 课组间互查记录](peer-review.md)列出了五条意见及相应修订。
 
 图源和对应 SVG 一起更新。在仓库根目录使用 PlantUML 1.2025.10 执行 `java -jar plantuml.jar -charset UTF-8 -tsvg -nometadata -o diagrams models/*.puml`。输出位于 `models/diagrams/`。

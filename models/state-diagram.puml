@@ -76,41 +76,39 @@ skinparam defaultFontName Microsoft YaHei
 skinparam shadowing false
 skinparam backgroundColor #FFFFFF
 title C 经验时效与失效反馈状态图｜UC-C03、UC-C05
+
 state "经验时效展示" as Experience {
-  state "重新判定展示" as Evaluate <<choice>>
-  state "常态展示" as Normal
-  state "过期预警" as Stale
-  state "作者自查有效" as SelfValid
-  state "官方已核验" as Official
-  state "确认失效提示" as Invalid
+  state "判定时效" as Evaluate <<choice>>
+  state "展示状态　　　　　　　　" as Display {
+    state "确认失效提示" as Invalid
+    state "官方已核验" as Official
+    state "作者自查有效" as SelfValid
+    state "过期预警" as Stale
+    state "常态展示" as Normal
+  }
   [*] --> Evaluate
-  Invalid --> Evaluate : 收到更晚的官方核验
-  Official --> Evaluate : 官方核验到期
-  Evaluate --> Invalid : [已确认失效\n且无更晚的有效官方核验]
-  Evaluate --> Official : [有效官方核验\n且无未解除的失效提示]
-  Evaluate --> SelfValid : [无前两种情况\n且有有效作者自查]
-  Evaluate --> Stale : [指定分类超过 180 天\n且无有效核验、无失效提示]
-  Evaluate --> Normal : [以上均不满足]
+  Evaluate --> Invalid : [已确认失效且无\n更晚的有效官方核验]
+  Evaluate --> Official : [无失效提示且有\n有效官方核验]
+  Evaluate --> SelfValid : [前两项均不满足\n且有有效自查]
+  Evaluate --> Stale : [前三项均不满足且\n指定分类发布超过 180 天]
+  Evaluate --> Normal : [其他情况]
+  Display --> Evaluate : 查阅详情、确认失效、\n自查、官方核验或\n跨过时间阈值
 }
+
 state "失效反馈" as Feedback {
   state "待核实" as Pending
   state "已确认失效" as Confirmed
   state "未能核实" as Unverified
   [*] --> Pending : 学生提交
-  Pending --> Confirmed : 版主核实 [依据充分] / 保存结论、公开依据
-  Pending --> Unverified : 版主核实 [依据不足] / 保存结论、公开依据
+  Pending --> Confirmed : 版主核实 [依据充分]\n/ 保存结论和公开依据
+  Pending --> Unverified : 版主核实 [依据不足]\n/ 保存结论和公开依据
 }
 Experience -[hidden]down-> Feedback
-note bottom of Experience
-  查看详情、确认失效、自查更新或核验窗口到期时重新判定。
-  按以下顺序取第一个符合的状态：
-  确认失效且无更新的有效官方核验 → 官方核验有效
-  → 作者自查有效 → 指定分类发布超过 180 天预警。
-end note
-note bottom of Feedback
-  待核实、未能核实均不改变经验时效。
-  已确认失效触发失效提示；原确认记录可追溯。
-end note
+legend bottom
+  时效核验取同类最新有效记录。作者自查有效 90 天，官方核验有效 180 天。
+  预警分类为培养方案、选课规则、办事流程。待核实或未能核实的反馈不改变时效。
+  版主确认失效后，只有更晚的有效官方核验可以恢复展示，原反馈记录保留。
+endlegend
 @enduml
 
 @startuml state-d

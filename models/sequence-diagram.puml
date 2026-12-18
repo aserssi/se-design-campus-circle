@@ -245,8 +245,9 @@ actor 招领发布者 as Poster
 actor 其他学生 as Other
 participant "校圈互助" as System
 
-Poster -> System : 发布物品类别、大致位置、发现时间、公开线索和领取途径
-System --> Poster : 创建帖子，显示待认领，联系方式或证件号不必填写
+Poster -> System : 提交物品类别、校区、大致地点、拾到日期和领取途径
+System --> Poster : 列表与详情显示待认领，详情只展示公开线索和领取途径
+note over Poster,System : 无需手机号、学号或证件号，认领核对细节不公开
 Other -> System : 尝试替他人确认领取
 System --> Other : 拒绝，保持待认领且不写入确认时间
 Poster -> System : 实物交还后确认领取
@@ -265,7 +266,7 @@ title UC-C01 发布校园经验
 actor 经验作者 as Author
 participant "校圈经验库" as System
 
-Author -> System : 提交标题、正文、课程和院系标签、适用学期
+Author -> System : 提交标题、正文、课程和院系标签、适用学期\n可附原帖官方链接
 System -> System : 保存经验并使其可在检索库筛选
 System --> Author : 1 秒内发布经验卡片，显示标签和适用学期
 @enduml
@@ -313,19 +314,23 @@ opt 作者自查
   System --> Author : 保存自查记录，有效期 90 天
 end
 opt 官方核验
-  Moderator -> System : 提交官方公告链接或文件编号
-  System --> Moderator : 保存官方核验记录，有效期 180 天
+  Moderator -> System : 录入官方核验结果与凭据
+  alt 提供公告链接或文件编号
+    System --> Moderator : 保存凭据和核验记录，有效期 180 天
+  else 缺少凭据
+    System --> Moderator : 提示补充凭据，不生成官方核验记录
+  end
 end
 Reader -> System : 查看经验详情
 System -> System : 按状态图的优先级计算展示状态
 alt 已确认失效，且无较新的有效官方核验
   System --> Reader : 显示确认失效提示
 else 存在有效官方核验
-  System --> Reader : 显示官方已核验，展示公告链接或文件编号
+  System --> Reader : 展示最新有效的官方核验及凭据，仅有编号时不生成链接
 else 存在有效作者自查
-  System --> Reader : 显示作者自查有效
+  System --> Reader : 显示最新有效的作者自查记录
 else 特定分类经验发布超过 180 天且没有有效核验
-  System --> Reader : 显示时效提醒及标记求核验，有原帖官方链接时提供查看入口
+  System --> Reader : 显示发布日期、适用版本、时效提醒和标记求核验\n有原帖官方链接时提供查看入口
 else 其他情形
   System --> Reader : 正常显示经验详情
 end
