@@ -75,8 +75,8 @@ class "解决记录" as Resolution {
   确认解决()
 }
 class "招领帖" as LostFoundPost {
-  物品类别、校区、大致位置、发现时间
-  公开线索、领取途径、状态
+  物品类别、校区、大致地点、拾到日期
+  领取途径、状态
   发布招领()
 }
 class "领取记录" as ClaimRecord {
@@ -95,7 +95,7 @@ note bottom of HelpPost
 end note
 note bottom of LostFoundPost
   只有发布者可确认实际交还。
-  招领详情仅包含公开线索，不含核对细节。
+  以上物品信息构成公开线索，不含认领核对细节。
 end note
 @enduml
 
