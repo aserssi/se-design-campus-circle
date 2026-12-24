@@ -1,0 +1,48 @@
+@startuml er-notice
+!pragma layout smetana
+hide circle
+hide methods
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 15
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #31546F
+skinparam ArrowFontColor #173F53
+skinparam ArrowFontSize 14
+skinparam classAttributeIconSize 0
+skinparam nodesep 40
+skinparam ranksep 42
+skinparam class {
+  BackgroundColor #F7FAFC
+  HeaderBackgroundColor #E0EFFC
+  BorderColor #3E6479
+  FontColor #133954
+}
+entity "结伴申请\napplication" as T_application {
+  PK  id
+}
+entity "失效反馈\nfeedback" as T_feedback {
+  PK  id
+}
+entity "内容处置\ncontent_action" as T_content_action {
+  PK  id
+}
+entity "站内通知\nnotice" as T_notice {
+  PK  id
+  --
+  FK  application_id  (可空)
+  FK  feedback_id  (可空)
+  FK  action_id  (可空)
+  created_at
+}
+entity "推送任务\npush_outbox" as T_push_outbox {
+  PK, FK  notice_id
+  --
+  attempts
+  accepted_at
+}
+T_application |o--o| T_notice
+T_feedback |o--o| T_notice
+T_content_action |o--o| T_notice
+T_notice ||--o| T_push_outbox
+@enduml

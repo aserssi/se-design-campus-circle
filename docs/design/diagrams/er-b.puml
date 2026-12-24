@@ -1,0 +1,75 @@
+@startuml er-b
+!pragma layout smetana
+hide circle
+hide methods
+skinparam defaultFontName Microsoft YaHei
+skinparam defaultFontSize 15
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #31546F
+skinparam ArrowFontColor #173F53
+skinparam ArrowFontSize 14
+skinparam classAttributeIconSize 0
+skinparam nodesep 40
+skinparam ranksep 42
+skinparam class {
+  BackgroundColor #F7FAFC
+  HeaderBackgroundColor #E0EFFC
+  BorderColor #3E6479
+  FontColor #133954
+}
+entity "学生\nstudent" as T_student {
+  PK  id
+  --
+  nickname
+  push_enabled
+}
+entity "内容索引\ncontent" as T_content {
+  PK  id
+  --
+  kind
+  created_at
+}
+entity "求助帖\nhelp_post" as T_help_post {
+  PK, FK  id
+  --
+  FK  author_id
+  title
+  needed
+}
+entity "求助回复\nhelp_reply" as T_help_reply {
+  PK, FK  id
+  --
+  FK  post_id
+  FK  author_id
+  body
+}
+entity "解决记录\nhelp_resolution" as T_help_resolution {
+  PK, FK  post_id
+  --
+  explanation
+  confirmed_at
+}
+entity "招领帖\nfound_post" as T_found_post {
+  PK, FK  id
+  --
+  FK  author_id
+  campus
+  item_category
+  found_on
+}
+entity "领取记录\nclaim_record" as T_claim_record {
+  PK, FK  post_id
+  --
+  confirmed_at
+}
+T_found_post ||--o| T_claim_record
+T_content ||--o| T_found_post
+T_student ||--o{ T_found_post
+T_content ||--o| T_help_post
+T_student ||--o{ T_help_post
+T_content ||--o| T_help_reply
+T_help_post ||--o{ T_help_reply
+T_student ||--o{ T_help_reply
+T_help_post ||--o| T_help_resolution
+@enduml
