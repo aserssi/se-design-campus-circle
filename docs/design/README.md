@@ -1,6 +1,6 @@
 # 校圈概要设计规约
 
-**第 6 课评审稿 v0.1**　依据 [SRS v1.0](../srs.md) 和 [需求分析规约 v1.0](../requirements-analysis.md) 编制。概要设计尚未取得教师签字，当前版本保留在[草稿 PR #39](https://github.com/aserssi/se-design-campus-circle/pull/39)。
+**第 6 课评审稿 v0.1**　依据 [SRS v1.0](../srs.md) 和 [需求分析规约 v1.0](../requirements-analysis.md) 编制。本版通过 [PR #39](https://github.com/aserssi/se-design-campus-circle/pull/39) 提交，教师签字待确认。
 
 [课堂展示](briefing.md) · [主讲稿与答疑](talk.md) · [架构选型](../adr/0001-layered-monolith.md) · [审批并发决策](../adr/0002-last-seat.md) · [数据库 ER 图](database.md) · [API 契约](../api/README.md) · [验证记录](verification.md)
 
@@ -12,7 +12,7 @@
 | 架构决策记录 | [ADR-0001 分层单体](../adr/0001-layered-monolith.md)、[ADR-0002 并发审批](../adr/0002-last-seat.md) | 已随 PR 提交 |
 | API 契约 | [OpenAPI 3.0.3](../api/openapi.yaml)、[检查结果](verification.md#契约与追溯) | 已校验，随 PR 提交 |
 
-下次课讨论材料包括[构件级详细设计](components.md)、[迭代计划](iteration-plan.md)和[测试计划](test-plan.md)，均为草稿。实际评审与合并以 PR 状态为准。
+下次课讨论材料包括[构件级详细设计](components.md)、[迭代计划](iteration-plan.md)和[测试计划](test-plan.md)，均为草稿。
 
 ## 1. 系统边界与架构
 
@@ -99,6 +99,6 @@
 
 ## 5. 评审与后续工作
 
-当前提交供课堂评审。评审后在本次 PR 中逐条记录意见、对应修改和复核结果。教师在纸质评审表签字或通过 Issue 留下明确确认后，记录实际评审依据，再由张茗博统一核对并合并。需求分析的签字仅对应上一阶段。
+本次合入主分支的是课堂评审稿。教师评审后，按实际意见记录修改和复核结果。取得纸质签字或教师在 Issue 中的明确确认后，补充评审依据，由张茗博统一复核，再通过后续 PR 合并正式版。需求分析的签字仅对应上一阶段。
 
 [首轮计划](iteration-plan.md#m1-从第一天到演示)用 8 个工作日跑通发布、申请、审批、联系和结束招募。验收包含重复申请、越权审批、并发最后一席及通知中断恢复。
