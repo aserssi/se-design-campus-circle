@@ -50,33 +50,47 @@
 
 [双会话实测画面](lesson7-talk.md#评审追问) · [迭代计划](iteration-plan.md) · [测试分工与标准](test-plan.md#测试分工) · [自动测试记录](https://github.com/aserssi/se-design-campus-circle/actions/runs/51735753365)
 
-## 三、系统部署图
+## 三、正式运行环境部署图
 
-课堂演示使用**一台笔记本**。浏览器、应用和数据库通过本机回环地址 `127.0.0.1` 通信，投影仪只负责显示画面。
+**部署方案（规划）**　学生通过校园网或互联网访问校圈。首期计划使用一台云服务器，统一部署 Nginx、Vue 3 静态文件、Spring Boot 和 MySQL。外部推送按需接入。
 
 ```mermaid
 flowchart LR
-    subgraph laptop["演示笔记本 · 127.0.0.1"]
-        direction LR
-        browser["浏览器 · Vue 3<br/>发起者与申请人<br/>两个独立会话"]
-        app["Spring Boot<br/>Java 21 · 单个 JAR<br/>身份校验与审批"]
-        db[("MySQL 8.4<br/>campus_demo<br/>招募、申请与通知")]
-        browser -->|"HTTP · 8080"| app
-        app -->|"JDBC · 3306"| db
+    subgraph clients["学生端"]
+        phone["手机浏览器"]
+        pc["电脑浏览器"]
     end
-    style laptop fill:#f3f8fb,stroke:#89a8b7,color:#163954
-    style browser fill:#e0f2ed,stroke:#25836c,color:#123f35
-    style app fill:#dfeefa,stroke:#3676a3,color:#103c5c
-    style db fill:#fff0d6,stroke:#b58135,color:#5c3e14
-    linkStyle default stroke:#30566c,fill:none
+    subgraph cloud["云服务器（规划）"]
+        gateway["Nginx<br/>反向代理"]
+        subgraph boot["Spring Boot · Java 21"]
+            api["业务接口<br/>身份校验与审批"]
+            worker["后台通知任务<br/>按编号重试"]
+        end
+        assets["Vue 3 静态文件<br/>HTML · JS · CSS"]
+        db[("MySQL 8.4<br/>业务数据与通知")]
+    end
+    provider["外部推送服务<br/>可选接入"]
+    phone -->|"HTTPS 443"| gateway
+    pc -->|"HTTPS 443"| gateway
+    gateway -->|"读取文件"| assets
+    gateway -->|"/api/v1 · 8080"| api
+    api -->|"JDBC 3306"| db
+    worker -->|"任务与回执"| db
+    worker -.->|"HTTPS 443"| provider
+    classDef user fill:#e4f5ef,stroke:#34826d,color:#164938
+    classDef service fill:#e0effc,stroke:#3978a5,color:#103c5c
+    classDef store fill:#fff1d6,stroke:#aa7632,color:#573909
+    class phone,pc,assets user
+    class gateway,api,worker service
+    class db,provider store
+    style clients fill:#f3faf7,stroke:#8ab9a8,color:#164938
+    style cloud fill:#f4f8fb,stroke:#7b9cb2,color:#153b59
+    style boot fill:#ffffff,stroke:#85abc3,color:#153b59
+    linkStyle default stroke:#41647a,fill:none
 ```
 
-[查看高清部署图（PNG）](diagrams/deployment.png) · [部署说明与图源](deployment.md)
+[查看高清原图](diagrams/deployment.png) · [部署说明](deployment.md)
 
-**点击“同意入队”后，请求怎样往返？**
-
-1. **浏览器发出请求。** Vue 3 页面把登录凭证、招募编号和申请编号通过 HTTP 发到本机 8080 端口。发起者和申请人使用各自独立的浏览器会话。
-2. **应用处理审批。** Spring Boot 在 Java 21 上运行，提供页面和业务接口。服务核实身份，通过 JDBC 连接本机 3306 端口的 MySQL，锁定招募并处理申请。
-3. **数据库提交，页面刷新。** MySQL 保存本次审批涉及的全部状态变更。提交后应用返回结果，两端重新查询同一份名单，看到一致的 3/3。
-
-演示只使用模拟账号和独立的 `campus_demo` 数据库。浏览器不能直接读写数据库。程序和数据准备好后，以上流程可在本机离线运行。[本机启动与演示步骤](../../RUN.md)
+1. **进入校圈。** 手机或电脑浏览器通过 HTTPS 访问 Nginx 的 443 端口。Nginx 返回 Vue 3 页面，并把 `/api/v1` 下的业务请求转发给 Spring Boot。
+2. **审批入队。** 发起者点击“同意入队”，Spring Boot 核实身份，通过 MySQL 事务处理最后一席。提交后，两个页面重新查询都能看到 3/3。应用的 8080 端口和数据库的 3306 端口只在服务器内部使用。
+3. **发送通知。** 学生提交申请时，系统同时保存申请与站内通知。若已开启外部推送，后台任务在事务提交后投递。推送服务暂时不可用时，发起者仍能在校圈查看申请。
