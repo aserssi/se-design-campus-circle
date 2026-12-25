@@ -1,4 +1,4 @@
-# 校圈构件级详细设计草稿
+# 校圈详细设计规约（第 7 课评审稿）
 
 [概要设计](README.md) · [数据库与约束](database.md) · [接口契约](../api/openapi.yaml) · [迭代计划](iteration-plan.md) · [测试计划](test-plan.md)
 

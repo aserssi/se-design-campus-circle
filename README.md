@@ -82,13 +82,19 @@
 
 [需求分析规约 v1.0](docs/requirements-analysis.md)说明各类的职责、协作关系和关键异常路径。[分析模型](models/README.md)收录类图、状态图、顺序图及 PlantUML 源文件。
 
+## 第 7 课 · 详细设计与迭代计划
+
+[8 分钟课堂展示](docs/design/lesson7.md) · [主讲稿与答疑](docs/design/lesson7-talk.md) · [部署图](docs/design/deployment.md) · [GitHub 里程碑](https://github.com/aserssi/se-design-campus-circle/milestones)
+
+[M1 本地启动与预演](RUN.md) · [自动构建与测试](https://github.com/aserssi/se-design-campus-circle/actions/workflows/ci.yml)
+
 ## 概要设计
 
 [第 6 课课堂展示](docs/design/briefing.md) · [主讲稿与答疑](docs/design/talk.md) · [概要设计规约](docs/design/README.md)
 
 [系统架构图](docs/design/diagrams/architecture.svg) · [数据库 ER 图](docs/design/database.md) · [API 契约](docs/api/README.md) · [架构决策](docs/adr/0001-layered-monolith.md)
 
-[构件级设计草稿](docs/design/components.md) · [迭代计划草稿](docs/design/iteration-plan.md) · [测试与验收计划](docs/design/test-plan.md)
+[详细设计规约](docs/design/components.md) · [迭代计划](docs/design/iteration-plan.md) · [测试与验收计划](docs/design/test-plan.md)
 
 ## 第 3 课前需求交付
 
