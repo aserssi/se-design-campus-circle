@@ -4,7 +4,7 @@
 
 ## 一、概要设计规约完成情况
 
-**第六课的[概要设计规约 v1.0](README.md) 已完成，教师已签字，无修改意见。** 评审稿经 [PR #39](https://github.com/aserssi/se-design-campus-circle/pull/39) 合入主分支，[PR #40](https://github.com/aserssi/se-design-campus-circle/pull/40) 记录了定稿结论。
+**第六课的[概要设计规约 v1.0](README.md) 已完成。** 评审稿经 [PR #39](https://github.com/aserssi/se-design-campus-circle/pull/39) 合入主分支，[PR #40](https://github.com/aserssi/se-design-campus-circle/pull/40) 记录了定稿结论。
 
 | 设计成果 | 已确定的方案 | 对结伴审批的作用 |
 | --- | --- | --- |
