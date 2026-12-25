@@ -1,0 +1,71 @@
+name: Campus Circle CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+          MYSQL_DATABASE: campus_test
+          MYSQL_USER: campus_ci
+          MYSQL_PASSWORD: temporary-ci-only
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -u campus_ci -ptemporary-ci-only --silent"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build Vue
+        run: |
+          npm --prefix web ci --no-audit --no-fund
+          npm --prefix web run build
+      - name: Create tables in the isolated MySQL service
+        env:
+          DB_PORT: ${{ job.services.mysql.ports[3306] }}
+          MYSQL_PWD: temporary-ci-only
+        run: |
+          mysql -h 127.0.0.1 -P "$DB_PORT" -u campus_ci --default-character-set=utf8mb4 campus_test < docs/design/schema.sql
+          mysql -h 127.0.0.1 -P "$DB_PORT" -u campus_ci --default-character-set=utf8mb4 campus_test < scripts/demo.sql
+      - name: Run integration tests and package Spring Boot
+        env:
+          DB_PORT: ${{ job.services.mysql.ports[3306] }}
+          DB_NAME: campus_test
+          DB_USER: campus_ci
+          DB_PASSWORD: temporary-ci-only
+        run: mvn -B -ntp clean verify -DfailIfNoTests=true
+      - name: Verify two browser sessions against the packaged application
+        env:
+          DB_PORT: ${{ job.services.mysql.ports[3306] }}
+          DB_NAME: campus_test
+          DB_USER: campus_ci
+          DB_PASSWORD: temporary-ci-only
+          BROWSER_CHANNEL: chrome
+        run: |
+          java -jar target/campus-circle-0.1.0.jar --spring.profiles.active=demo > "$RUNNER_TEMP/campus.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl --retry 25 --retry-delay 2 --retry-connrefused --fail --silent --show-error http://127.0.0.1:8080/ -o /dev/null
+          npm --prefix web test

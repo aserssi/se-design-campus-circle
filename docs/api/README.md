@@ -1,6 +1,6 @@
 # 校圈接口契约
 
-**概要设计评审稿**　[完整 OpenAPI 3.0.3](openapi.yaml) · [概要设计](../design/README.md) · [数据库设计](../design/database.md)
+**概要设计 v1.0**　[完整 OpenAPI 3.0.3](openapi.yaml) · [概要设计](../design/README.md) · [数据库设计](../design/database.md)
 
 ## 网页、内部模块与外部系统
 

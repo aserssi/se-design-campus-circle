@@ -1,6 +1,6 @@
 # ADR-0002　同一条招募的名额变更按招募编号串行处理
 
-**状态**　提议，待概要设计评审　　[用例 UC-A04](../srs.md#fr-a04-审核结伴申请) · [事务时序](../design/components.md#最后一席的处理顺序) · [验证记录](../design/verification.md)
+**状态**　采纳，随第 6 课概要设计定稿　　[用例 UC-A04](../srs.md#fr-a04-审核结伴申请) · [事务时序](../design/components.md#最后一席的处理顺序) · [验证记录](../design/verification.md)
 
 ## 问题
 
