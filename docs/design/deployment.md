@@ -2,9 +2,9 @@
 
 **课堂演示方案**　浏览器、应用和数据库运行在同一台演示笔记本上。投影仪只镜像屏幕，不参与业务通信。
 
-![浏览器经本机 8080 端口访问 Spring Boot，应用经 JDBC 访问同机 MySQL 3306 端口](diagrams/deployment.svg)
+![演示笔记本上的浏览器通过 HTTP 访问 Spring Boot，应用通过 JDBC 访问 MySQL](diagrams/deployment.png)
 
-[PlantUML 源文件](diagrams/deployment.puml) · [启动与验证](../../RUN.md) · [回到汇报](lesson7.md)
+[高清 PNG](diagrams/deployment.png) · [在展示页查看 Mermaid 图](lesson7.md#三系统部署图) · [纵向图源（PlantUML）](diagrams/deployment.puml) · [启动与验证](../../RUN.md) · [回到汇报](lesson7.md)
 
 ## 一次请求的路径
 
