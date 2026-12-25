@@ -1,25 +1,41 @@
 @startuml deployment
 !pragma layout smetana
+left to right direction
 skinparam defaultFontName Microsoft YaHei
 skinparam defaultFontSize 16
 skinparam shadowing false
 skinparam backgroundColor #FFFFFF
-skinparam ArrowColor #245975
+skinparam ArrowColor #305970
 skinparam ArrowFontColor #23485D
 skinparam ArrowFontSize 15
-skinparam nodesep 44
-skinparam ranksep 28
+skinparam nodesep 34
+skinparam ranksep 30
 skinparam nodeBorderColor #346989
 skinparam nodeBackgroundColor #F2F8FB
 skinparam rectangleBorderColor #387B74
 skinparam rectangleBackgroundColor #E3F5EE
-skinparam databaseBackgroundColor #FFF4D9
 skinparam databaseBorderColor #95733A
-node "课堂演示笔记本  ·  仅限本机回环网络" as Laptop {
-  node "客户端  /  桌面浏览器\nVue 3 页面\n独立标签页模拟不同学生" as Web #E3F5EE
-  node "应用服务器  /  Java 21\nSpring Boot 可执行 JAR\n静态资源 + REST 接口" as App #E3F5EE
-  database "MySQL 8.4\ncampus_demo" as DB
+
+node "学生端" as Clients #F3FAF7 {
+  rectangle "手机浏览器" as Phone
+  rectangle "电脑浏览器" as PC
 }
-Web -down-> App : HTTP  127.0.0.1:8080\n同源页面与 /api/v1
-App -down-> DB : JDBC  127.0.0.1:3306\nInnoDB 事务
+node "云服务器（规划）" as Cloud {
+  rectangle "Nginx\n反向代理" as Gateway #DFEEFA
+  rectangle "Vue 3 静态文件\nHTML · JS · CSS" as Assets
+  node "Spring Boot · Java 21" as App #FFFFFF {
+    rectangle "业务接口\n身份校验与审批" as API #DFEEFA
+    rectangle "后台通知任务\n按编号重试" as Worker #DFEEFA
+  }
+  database "MySQL 8.4\n业务数据与通知" as DB #FFF1D6
+}
+rectangle "外部推送服务\n可选接入" as Provider #FFF1D6
+
+Phone --> Gateway : HTTPS 443
+PC --> Gateway : HTTPS 443
+Gateway --> Assets : 读取文件
+Gateway --> API : /api/v1 · 8080
+API --> DB : JDBC 3306
+Worker --> DB : 任务与回执
+Worker ..> Provider : HTTPS 443
 @enduml

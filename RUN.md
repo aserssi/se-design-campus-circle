@@ -1,6 +1,6 @@
 # 校圈 · M1 结伴流程预演
 
-[课堂展示](docs/design/lesson7.md) · [部署图](docs/design/deployment.md) · [M1 用户故事](https://github.com/aserssi/se-design-campus-circle/milestone/1) · [自动检查](https://github.com/aserssi/se-design-campus-circle/actions/workflows/ci.yml)
+[课堂展示](docs/design/lesson7.md) · [正式运行环境部署图](docs/design/lesson7.md#三正式运行环境部署图) · [M1 用户故事](https://github.com/aserssi/se-design-campus-circle/milestone/1) · [自动检查](https://github.com/aserssi/se-design-campus-circle/actions/workflows/ci.yml)
 
 本次对应 [#18](https://github.com/aserssi/se-design-campus-circle/issues/18)、[#19](https://github.com/aserssi/se-design-campus-circle/issues/19)、[#20](https://github.com/aserssi/se-design-campus-circle/issues/20)、[#21](https://github.com/aserssi/se-design-campus-circle/issues/21) 的部分功能。预演可从发起三人招募一直走到看见审批结果。使用本地模拟身份，暂不收集联系方式。代码仅在 demo 模式提供这些接口。请使用虚构数据，不要在公网或共享机器上开放演示服务。
 

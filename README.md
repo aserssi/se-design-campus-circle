@@ -84,7 +84,7 @@
 
 ## 第 7 课 · 详细设计与迭代计划
 
-[课堂展示](docs/design/lesson7.md) · [主讲稿与答疑](docs/design/lesson7-talk.md) · [部署图](docs/design/deployment.md) · [GitHub 里程碑](https://github.com/aserssi/se-design-campus-circle/milestones)
+[课堂展示](docs/design/lesson7.md) · [主讲稿与答疑](docs/design/lesson7-talk.md) · [正式运行环境部署图](docs/design/lesson7.md#三正式运行环境部署图) · [GitHub 里程碑](https://github.com/aserssi/se-design-campus-circle/milestones)
 
 [M1 本地启动与预演](RUN.md) · [自动构建与测试](https://github.com/aserssi/se-design-campus-circle/actions/workflows/ci.yml)
 
